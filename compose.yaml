@@ -1,0 +1,22 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      PORT: "7860"
+      FOOD101_MODEL_PATH: /models/Food101_model.pt
+      FOOD101_CLASSES_PATH: /app/food101_classes.json
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
+      FDC_API_KEY: ${FDC_API_KEY:-DEMO_KEY}
+    volumes:
+      - ./models:/models:ro
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      - app

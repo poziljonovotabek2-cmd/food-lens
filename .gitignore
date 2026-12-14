@@ -1,0 +1,8 @@
+__pycache__/
+.venv/
+*.py[cod]
+Food101_model.pt
+*.tar.gz
+feedback/
+.env
+models/

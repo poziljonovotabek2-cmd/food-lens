@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f4ef">
+  <title>Food Lens — Food-101</title>
+  <style>
+    :root { color-scheme: light; --ink:#20231e; --muted:#74786e; --line:#e5e4dc; --paper:#fff; --green:#315b3c; --lime:#d8eb83; --bg:#f5f4ef; --soft:#f0f0e9; --soft-green:#e4ead7; --winner:#f1f5e9; --track:#efefe9; --shadow:#24291c08; }
+    [data-theme="dark"] { color-scheme:dark; --ink:#f0f1eb; --muted:#a5aa9e; --line:#383d35; --paper:#222720; --green:#a4c891; --lime:#d8eb83; --bg:#151914; --soft:#2c322b; --soft-green:#343d30; --winner:#303a2d; --track:#3a4038; --shadow:#00000022; }
+    * { box-sizing:border-box; }
+    [hidden] { display:none !important; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    .shell { max-width:1080px; margin:auto; padding:28px 24px 56px; }
+    header { display:flex; align-items:center; justify-content:space-between; margin-bottom:46px; }
+    .brand { display:flex; align-items:center; gap:11px; font-weight:750; letter-spacing:-.03em; }
+    .brand-mark { display:grid; place-items:center; width:38px; height:38px; border-radius:13px; background:var(--green); color:#fff; font-size:20px; }
+    .header-actions { display:flex; align-items:center; gap:10px; }
+    .badge { border:1px solid var(--line); border-radius:999px; padding:7px 12px; color:var(--muted); font-size:13px; }
+    .theme-toggle { display:grid; place-items:center; width:40px; min-height:40px; padding:0; border:1px solid var(--line); border-radius:50%; background:var(--paper); color:var(--ink); font-size:18px; cursor:pointer; }
+    .intro { max-width:670px; margin-bottom:28px; }
+    .eyebrow { color:var(--green); font-weight:700; font-size:12px; text-transform:uppercase; letter-spacing:.13em; }
+    h1 { margin:8px 0 10px; font-size:clamp(34px,6vw,58px); line-height:1.04; letter-spacing:-.055em; }
+    .intro p { margin:0; color:var(--muted); font-size:17px; }
+    .layout { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(310px,.9fr); gap:20px; align-items:stretch; }
+    .card { background:var(--paper); border:1px solid var(--line); border-radius:22px; padding:22px; box-shadow:0 10px 32px var(--shadow); }
+    .card-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+    h2 { margin:0; font-size:17px; letter-spacing:-.02em; }
+    .step { color:#9b9d94; font-size:12px; font-weight:700; letter-spacing:.08em; }
+    .preview { position:relative; display:grid; place-items:center; width:100%; min-height:320px; max-height:470px; overflow:hidden; border-radius:15px; background:var(--soft); color:var(--muted); }
+    .preview img,.preview video { display:none; width:100%; height:100%; max-height:470px; object-fit:contain; }
+    .placeholder { padding:28px; text-align:center; }
+    .plus-button { display:grid; place-items:center; width:62px; height:62px; min-height:62px; margin:0 auto 12px; padding:0; border:0; border-radius:50%; background:var(--soft-green); color:var(--green); font-size:32px; }
+    .upload-link { display:inline-block; margin-top:5px; padding:0; min-height:auto; border:0; background:transparent; color:var(--green); font:inherit; font-size:13px; font-weight:700; text-decoration:underline; cursor:pointer; }
+    .placeholder strong { display:block; color:var(--ink); font-size:15px; }
+    .placeholder span { font-size:13px; }
+    .actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; }
+    button,.upload-label { display:inline-flex; justify-content:center; align-items:center; gap:8px; min-height:46px; border:0; border-radius:12px; padding:0 16px; background:var(--green); color:white; font:inherit; font-weight:650; font-size:14px; cursor:pointer; transition:transform .15s,opacity .15s; }
+    button:hover,.upload-label:hover { transform:translateY(-1px); }
+    button:disabled { cursor:wait; opacity:.55; transform:none; }
+    button.secondary,.upload-label { background:var(--soft); color:var(--ink); }
+    #fileInput { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
+    .hint { margin:12px 0 0; color:var(--muted); font-size:12px; }
+    .result-card { min-height:100%; }
+    .result-empty { display:grid; place-items:center; min-height:330px; padding:25px; text-align:center; color:var(--muted); }
+    .result-empty .spark { font-size:32px; margin-bottom:8px; }
+    .result-empty strong { display:block; margin-bottom:4px; color:var(--ink); }
+    .results { display:none; }
+    .winner { padding:18px; margin-bottom:17px; border-radius:16px; background:var(--winner); }
+    .winner .label { color:var(--green); font-size:11px; font-weight:750; text-transform:uppercase; letter-spacing:.1em; }
+    .winner-name { margin:4px 0 0; font-size:26px; font-weight:760; letter-spacing:-.04em; text-transform:capitalize; }
+    .winner-score { color:var(--muted); font-size:13px; }
+    .list-title { margin:0 0 9px; font-size:12px; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:.08em; }
+    .prediction { margin:11px 0; }
+    .prediction-line { display:flex; justify-content:space-between; gap:12px; margin-bottom:5px; font-size:13px; }
+    .prediction-line strong { font-weight:650; text-transform:capitalize; }
+    .prediction-line span { color:var(--muted); font-variant-numeric:tabular-nums; }
+    .track { height:7px; overflow:hidden; border-radius:99px; background:var(--track); }
+    .fill { height:100%; border-radius:inherit; background:var(--green); }
+    .notice { display:none; margin-top:14px; padding:11px 12px; border-radius:10px; background:#fff4df; color:#775416; font-size:13px; }
+    .nutrition-box { display:none; margin-top:23px; padding-top:20px; border-top:1px solid var(--line); }
+    .nutrition-box h3 { margin:0 0 5px; font-size:16px; }
+    .nutrition-copy { margin:0 0 14px; color:var(--muted); font-size:12px; }
+    .nutrition-controls { display:grid; grid-template-columns:1fr auto; gap:9px; align-items:end; }
+    .field-label { display:block; margin-bottom:5px; color:var(--muted); font-size:12px; font-weight:650; }
+    .nutrition-box input,.nutrition-box select { width:100%; min-height:43px; border:1px solid var(--line); border-radius:10px; padding:0 11px; background:var(--paper); color:var(--ink); font:inherit; font-size:14px; }
+    .nutrition-box button { min-height:43px; padding:0 13px; }
+    .nutrition-select-wrap,.estimate-wrap { margin-top:12px; }
+    .macro-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:13px; }
+    .macro { padding:11px; border-radius:11px; background:var(--soft); }
+    .macro strong { display:block; font-size:18px; }
+    .macro span { color:var(--muted); font-size:11px; }
+    .nutrition-source { margin:10px 0 0; color:var(--muted); font-size:11px; }
+    .correction-box { margin-top:20px; padding-top:18px; border-top:1px solid var(--line); }
+    .correction-box h3 { margin:0 0 5px; font-size:15px; }
+    .correction-box p { margin:0 0 10px; color:var(--muted); font-size:12px; }
+    .correction-row { display:flex; gap:8px; }
+    .correction-row input { flex:1; min-width:0; min-height:42px; border:1px solid var(--line); border-radius:10px; padding:0 11px; background:var(--paper); color:var(--ink); font:inherit; }
+    .correction-row button,.language-toggle { min-height:40px; padding:0 12px; border:1px solid var(--line); border-radius:999px; background:var(--paper); color:var(--ink); font-size:12px; }
+    .correction-row button { min-height:42px; border:0; border-radius:10px; background:var(--green); color:white; font-size:13px; }
+    .error { display:none; margin-top:14px; color:#a03227; font-size:13px; }
+    footer { display:flex; justify-content:space-between; gap:16px; margin-top:23px; color:#8a8c82; font-size:12px; }
+    footer a { color:var(--green); text-decoration:none; }
+    @media(max-width:760px) { .shell{padding:20px 15px 36px} header{margin-bottom:34px} .layout{grid-template-columns:1fr} .preview{min-height:260px} .result-empty{min-height:220px} footer{flex-direction:column} }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header><div class="brand"><span class="brand-mark">✳</span><span>food lens</span></div><div class="header-actions"><span class="badge" data-i18n="badge">Food-101 · AI demo</span><button class="language-toggle" id="languageToggle" type="button" aria-label="Change language">EN · RU</button><button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to dark theme" title="Switch theme">☾</button></div></header>
+    <section class="intro"><div class="eyebrow" data-i18n="eyebrow">Your food recognition app</div><h1 data-i18n="headline">What’s on your plate?</h1><p data-i18n="intro">Take a photo or choose one from your device. The model only knows 101 food categories, so non-food or unfamiliar dishes can still be mislabeled.</p></section>
+    <section class="layout">
+      <article class="card">
+        <div class="card-head"><h2 data-i18n="photoTitle">Add a food photo</h2><span class="step" data-i18n="step1">STEP 01</span></div>
+        <div class="preview" id="preview">
+          <div class="placeholder" id="placeholder"><button class="plus-button" id="plusButton" type="button" aria-label="Upload food photo">＋</button><strong data-i18n="photoPlaceholder">Your photo will show here</strong><div><button class="upload-link" id="uploadLink" type="button" data-i18n="uploadLink">Upload a photo</button></div><span data-i18n="uploadHint">or choose the camera below</span></div>
+          <img id="imagePreview" alt="Selected food preview">
+          <video id="cameraVideo" autoplay playsinline></video>
+        </div>
+        <div class="actions">
+          <input id="fileInput" type="file" accept="image/*">
+          <button class="secondary" id="changePhotoButton" type="button" data-i18n="choosePhoto">▧ Choose another photo</button>
+          <button class="secondary" id="clearPhotoButton" type="button" hidden data-i18n="clearPhoto">✕ Clear photo</button>
+          <button class="secondary" id="cameraButton" type="button" data-i18n="camera">◎ &nbsp;Use camera</button>
+          <button id="captureButton" type="button" hidden data-i18n="capture">Take photo</button>
+          <button class="secondary" id="stopCameraButton" type="button" hidden data-i18n="closeCamera">Close camera</button>
+        </div>
+        <p class="hint" data-i18n="photoTip">Best results: good lighting, one dish, and the food filling most of the frame.</p>
+        <p class="error" id="error" role="alert"></p>
+      </article>
+      <article class="card result-card">
+        <div class="card-head"><h2 data-i18n="resultTitle">Food result</h2><span class="step" data-i18n="step2">STEP 02</span></div>
+        <div class="result-empty" id="emptyResults"><div><div class="spark">✧</div><strong data-i18n="ready">Ready when you are</strong><span data-i18n="readyHint">Your top food result will appear here.</span></div></div>
+        <div class="results" id="results" aria-live="polite">
+          <div class="winner" id="winnerPanel" hidden><div class="label" data-i18n="topFood">Top food match</div><div class="winner-name" id="winnerName"></div></div>
+          <div class="notice" id="confidenceWarning" role="status"></div>
+          <p id="analysisStatus" class="nutrition-copy" aria-live="polite"></p>
+        </div>
+        <section class="nutrition-box" id="nutritionBox" aria-label="Nutrition estimate">
+          <h3 data-i18n="nutritionTitle">Calories & macros</h3>
+          <p class="nutrition-copy" data-i18n="nutritionIntro">Instant estimate from USDA data. Adjust the portion weight or food match.</p>
+          <div class="nutrition-select-wrap" id="nutritionSelectWrap" hidden>
+            <label class="field-label" for="nutritionFood" data-i18n="nutritionMatch">USDA food match</label>
+            <select id="nutritionFood"></select>
+          </div>
+          <div class="estimate-wrap" id="estimateWrap">
+            <div class="nutrition-controls">
+              <label><span class="field-label" data-i18n="portionWeight">Portion weight (g)</span><input id="servingGrams" type="number" min="1" max="5000" step="1" value="250"></label>
+            </div>
+          </div>
+          <div class="macro-grid" id="macroGrid" hidden></div>
+          <p class="nutrition-source" id="nutritionSource"></p>
+          <p class="error" id="nutritionError" role="alert"></p>
+        </section>
+        <section class="correction-box" id="correctionBox" hidden>
+          <h3 data-i18n="wrongTitle">Was the food name wrong?</h3>
+          <p data-i18n="wrongIntro">Type the correct name. We’ll save this photo and correction for future fine-tuning.</p>
+          <form id="correctionForm" class="correction-row"><input id="correctedFood" type="text" maxlength="100" required data-i18n-placeholder="correctPlaceholder" placeholder="Type the right food name"><button type="submit" data-i18n="sendCorrection">Correct</button></form>
+          <p class="error" id="correctionStatus" role="status"></p>
+        </section>
+      </article>
+    </section>
+    <footer><span data-i18n="footerNote">Food-101 recognizes 101 food categories. Results are estimates, not nutrition advice.</span><a href="/docs" data-i18n="apiDocs">API documentation</a></footer>
+  </main>
+  <script>
+    const words = {
+      en: {badge:'Food-101 · AI demo',eyebrow:'Your food recognition app',headline:'What’s on your plate?',intro:'Take a photo or choose one from your device. The model will suggest its closest food match.',photoTitle:'Add a food photo',step1:'STEP 01',step2:'STEP 02',photoPlaceholder:'Your photo will show here',uploadLink:'Upload a photo',uploadHint:'or choose the camera below',choosePhoto:'▧ Choose another photo',clearPhoto:'✕ Clear photo',camera:'◎ Use camera',capture:'Take photo',closeCamera:'Close camera',photoTip:'Best results: good lighting, one dish, and the food filling most of the frame.',resultTitle:'Food result',ready:'Ready when you are',readyHint:'Your top food result will appear here.',topFood:'Top food match',nutritionTitle:'Calories & macros',nutritionIntro:'Instant USDA estimate for 250 g (editable). Adjust the portion or food match.',nutritionMatch:'USDA food match',portionWeight:'Portion weight (g)',wrongTitle:'Was the food name wrong?',wrongIntro:'Type the correct name. We’ll save this photo and correction for future fine-tuning.',correctPlaceholder:'Type the right food name',sendCorrection:'Correct',footerNote:'Food-101 recognizes 101 food categories. Results are estimates, not nutrition advice.',apiDocs:'API documentation',analyzing:'Recognizing the food…',lookingNutrition:'Finding a nutrition match…',nutritionFailed:'Food identified, but nutrition data could not be loaded.',foodError:'Could not identify this image. Please try another photo.',cameraError:'Camera could not open. Check browser permission, or upload a photo.',nutritionMissing:'No USDA record with complete nutrition data was found.',weightError:'Enter a portion weight from 1 to 5,000 grams.',calories:'Calories',protein:'Protein',carbs:'Carbohydrates',fat:'Fat',source:(g,n)=>`Estimate for ${g} g · ${n} · USDA FoodData Central. Recipe differences can change the actual values.`,saving:'Saving correction…',saved:'Correction saved for future model fine-tuning.',saveError:'Could not save this correction. Try again.',switchLanguage:'Switch language',themeDark:'Switch to dark theme',themeLight:'Switch to light theme'},
+      ru: {badge:'Food-101 · AI демо',eyebrow:'Приложение для распознавания еды',headline:'Что у вас на тарелке?',intro:'Сфотографируйте блюдо или выберите фото. Модель предложит наиболее похожий вариант.',photoTitle:'Добавьте фото еды',step1:'ШАГ 01',step2:'ШАГ 02',photoPlaceholder:'Здесь появится фото',uploadLink:'Загрузить фото',uploadHint:'или включите камеру ниже',choosePhoto:'▧ Выбрать другое фото',clearPhoto:'✕ Удалить фото',camera:'◎ Камера',capture:'Сделать фото',closeCamera:'Закрыть камеру',photoTip:'Для лучшего результата: хорошее освещение, одно блюдо и крупный план.',resultTitle:'Результат',ready:'Готово к распознаванию',readyHint:'Здесь появится лучший вариант.',topFood:'Наиболее вероятное блюдо',nutritionTitle:'Калории и БЖУ',nutritionIntro:'Быстрая оценка USDA для 250 г (можно изменить). Измените вес или продукт.',nutritionMatch:'Продукт USDA',portionWeight:'Вес порции (г)',wrongTitle:'Название блюда неверное?',wrongIntro:'Введите правильное название. Мы сохраним фото и исправление для будущего дообучения.',correctPlaceholder:'Введите правильное название',sendCorrection:'Исправить',footerNote:'Food-101 распознаёт 101 категорию блюд. Значения примерные, это не медицинская рекомендация.',apiDocs:'Документация API',analyzing:'Распознаём блюдо…',lookingNutrition:'Ищем данные о питании…',nutritionFailed:'Блюдо распознано, но данные о питании не загрузились.',foodError:'Не удалось распознать фото. Попробуйте другое.',cameraError:'Не удалось включить камеру. Проверьте разрешение браузера или загрузите фото.',nutritionMissing:'Не найдена запись USDA с полными данными о питании.',weightError:'Введите вес порции от 1 до 5000 г.',calories:'Калории',protein:'Белки',carbs:'Углеводы',fat:'Жиры',source:(g,n)=>`Оценка для ${g} г · ${n} · USDA FoodData Central. Рецепт влияет на результат.`,saving:'Сохраняем исправление…',saved:'Исправление сохранено для будущего дообучения модели.',saveError:'Не удалось сохранить исправление. Попробуйте ещё раз.',switchLanguage:'Сменить язык',themeDark:'Включить тёмную тему',themeLight:'Включить светлую тему'}
+    };
+    let language = localStorage.getItem('food-lens-language') || 'en';
+    const $ = selector => document.querySelector(selector);
+    const tr = key => words[language][key];
+    const confidenceWarnings = {en:'I’m not confident enough to identify this photo, so no food or nutrition result is shown. Please upload a clear photo of food.',ru:'Уверенности для распознавания недостаточно, поэтому результат и данные о питании не показаны. Загрузите чёткое фото еды.'};
+    const introCaveats = {en:'Take a photo or choose one from your device. The model knows 101 food categories, so non-food or unfamiliar dishes can still be mislabeled.',ru:'Сфотографируйте блюдо или выберите фото. Модель знает 101 категорию еды, поэтому может ошибочно распознать нееду или незнакомое блюдо.'};
+    function applyLanguage() {
+      document.documentElement.lang = language;
+      document.querySelectorAll('[data-i18n]').forEach(node => { node.textContent = tr(node.dataset.i18n); });
+      document.querySelectorAll('[data-i18n-placeholder]').forEach(node => { node.placeholder = tr(node.dataset.i18nPlaceholder); });
+      $('[data-i18n="intro"]').textContent = introCaveats[language];
+      $('#languageToggle').textContent = language.toUpperCase();
+      $('#languageToggle').setAttribute('aria-label', tr('switchLanguage'));
+      $('#confidenceWarning').textContent = confidenceWarnings[language];
+      const dark = document.documentElement.dataset.theme === 'dark';
+      $('#themeToggle').title = tr(dark ? 'themeLight' : 'themeDark');
+      $('#themeToggle').setAttribute('aria-label', tr(dark ? 'themeLight' : 'themeDark'));
+    }
+    applyLanguage();
+    $('#languageToggle').addEventListener('click', () => { language = language === 'en' ? 'ru' : 'en'; localStorage.setItem('food-lens-language', language); applyLanguage(); if (nutritionFoods.length) calculateNutrition(); });
+
+    const fileInput = $('#fileInput'), imagePreview = $('#imagePreview'), video = $('#cameraVideo'), placeholder = $('#placeholder');
+    const cameraButton = $('#cameraButton'), captureButton = $('#captureButton'), stopCameraButton = $('#stopCameraButton');
+    let selectedFile = null, stream = null, nutritionFoods = [], predictedFood = '', requestNumber = 0, currentPreviewUrl = null;
+    function setTheme(theme) {
+      document.documentElement.dataset.theme = theme; localStorage.setItem('food-lens-theme', theme);
+      const dark = theme === 'dark'; $('#themeToggle').textContent = dark ? '☀' : '☾';
+      $('#themeToggle').setAttribute('aria-label', tr(dark ? 'themeLight' : 'themeDark'));
+      $('#themeToggle').title = tr(dark ? 'themeLight' : 'themeDark');
+    }
+    setTheme(localStorage.getItem('food-lens-theme') || 'light');
+    $('#themeToggle').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+
+    function stopCamera() {
+      if (stream) stream.getTracks().forEach(track => track.stop());
+      stream = null; video.srcObject = null; video.style.display = 'none';
+      captureButton.hidden = true; stopCameraButton.hidden = true; cameraButton.hidden = false;
+      if (!selectedFile) placeholder.style.display = 'block';
+    }
+    function clearPhoto() {
+      requestNumber++;
+      stopCamera();
+      if (currentPreviewUrl) URL.revokeObjectURL(currentPreviewUrl);
+      currentPreviewUrl = null; selectedFile = null; predictedFood = ''; nutritionFoods = [];
+      imagePreview.removeAttribute('src'); imagePreview.style.display = 'none';
+      placeholder.style.display = 'block'; fileInput.value = '';
+      $('#clearPhotoButton').hidden = true;
+      $('#results').style.display = 'none'; $('#emptyResults').style.display = 'grid';
+      $('#winnerPanel').hidden = true; $('#winnerName').textContent = '';
+      $('#confidenceWarning').style.display = 'none'; $('#analysisStatus').textContent = '';
+      $('#nutritionBox').style.display = 'none'; $('#macroGrid').hidden = true;
+      $('#nutritionSelectWrap').hidden = true; $('#nutritionSource').textContent = '';
+      $('#nutritionError').style.display = 'none'; $('#correctionBox').hidden = true;
+      $('#correctionForm').reset(); $('#correctionForm').querySelectorAll('input,button').forEach(control => { control.disabled = false; });
+      $('#servingGrams').value = '250'; $('#nutritionFood').innerHTML = '';
+      $('#correctionStatus').style.display = 'none'; $('#error').style.display = 'none';
+    }
+    $('#clearPhotoButton').addEventListener('click', clearPhoto);
+    function chooseFile() { fileInput.value = ''; fileInput.click(); }
+    $('#plusButton').addEventListener('click', chooseFile); $('#uploadLink').addEventListener('click', chooseFile);
+    $('#changePhotoButton').addEventListener('click', chooseFile);
+    function selectPhoto(file, newPreviewUrl) {
+      if (currentPreviewUrl) URL.revokeObjectURL(currentPreviewUrl);
+      currentPreviewUrl = newPreviewUrl;
+      $('#clearPhotoButton').hidden = false;
+      selectedFile = file; predictedFood = ''; nutritionFoods = [];
+      $('#correctionForm').querySelectorAll('input,button').forEach(control => { control.disabled = false; });
+      placeholder.style.display = 'none'; video.style.display = 'none';
+      imagePreview.src = newPreviewUrl; imagePreview.style.display = 'block';
+      $('#error').style.display = 'none'; $('#nutritionError').style.display = 'none';
+      $('#emptyResults').style.display = 'none'; $('#results').style.display = 'block';
+      $('#winnerPanel').hidden = true; $('#winnerName').textContent = '';
+      $('#analysisStatus').textContent = tr('analyzing');
+      $('#nutritionBox').style.display = 'none'; $('#macroGrid').hidden = true;
+      $('#nutritionSelectWrap').hidden = true; $('#nutritionSource').textContent = '';
+      $('#correctionBox').hidden = true; $('#correctionStatus').style.display = 'none';
+      $('#confidenceWarning').style.display = 'none';
+      analyzePhoto();
+    }
+    async function loadNutrition(foodName) {
+      $('#analysisStatus').textContent = tr('lookingNutrition');
+      $('#nutritionError').style.display = 'none'; $('#macroGrid').hidden = true;
+      try {
+        const response = await fetch(`/nutrition/search?${new URLSearchParams({query:foodName})}`);
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || tr('nutritionFailed'));
+        nutritionFoods = data.foods || [];
+        if (!nutritionFoods.length) throw new Error(tr('nutritionMissing'));
+        $('#nutritionFood').innerHTML = nutritionFoods.map((food,index) => `<option value="${index}">${escapeHtml(food.description)} · ${food.per_100g.calories_kcal} kcal/100 g</option>`).join('');
+        $('#nutritionSelectWrap').hidden = nutritionFoods.length < 2;
+        $('#analysisStatus').textContent = '';
+        calculateNutrition();
+      } catch (error) {
+        $('#analysisStatus').textContent = '';
+        $('#nutritionError').textContent = error.message || tr('nutritionFailed'); $('#nutritionError').style.display = 'block';
+      }
+    }
+    function calculateNutrition() {
+      const grams = Number($('#servingGrams').value);
+      if (!nutritionFoods.length || !Number.isFinite(grams) || grams <= 0 || grams > 5000) {
+        if (nutritionFoods.length) { $('#nutritionError').textContent = tr('weightError'); $('#nutritionError').style.display = 'block'; }
+        return;
+      }
+      $('#nutritionError').style.display = 'none';
+      const food = nutritionFoods[Number($('#nutritionFood').value) || 0], factor = grams / 100, n = food.per_100g;
+      const macros = [[tr('calories'),`${(n.calories_kcal*factor).toFixed(0)} kcal`],[tr('protein'),`${(n.protein_g*factor).toFixed(1)} g`],[tr('carbs'),`${(n.carbohydrates_g*factor).toFixed(1)} g`],[tr('fat'),`${(n.fat_g*factor).toFixed(1)} g`]];
+      $('#macroGrid').innerHTML = macros.map(([label,value]) => `<div class="macro"><strong>${value}</strong><span>${label}</span></div>`).join('');
+      $('#macroGrid').hidden = false; $('#nutritionSource').textContent = tr('source')(grams,food.description);
+    }
+    async function analyzePhoto() {
+      if (!selectedFile) return;
+      const currentRequest = ++requestNumber, body = new FormData(); body.append('file',selectedFile);
+      try {
+        const response = await fetch('/predict?top_k=1',{method:'POST',body});
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || tr('foodError'));
+        if (currentRequest !== requestNumber) return;
+        const top = (data.predictions || [])[0]; if (!top) throw new Error(tr('foodError'));
+        if (Number(top.confidence) < 0.2) {
+          predictedFood = '';
+          $('#winnerPanel').hidden = true;
+          $('#analysisStatus').textContent = '';
+          $('#nutritionBox').style.display = 'none';
+          $('#correctionBox').hidden = true;
+          $('#confidenceWarning').style.display = 'block';
+          return;
+        }
+        predictedFood = top.food.replaceAll('_',' '); $('#winnerName').textContent = predictedFood;
+        $('#winnerPanel').hidden = false;
+        $('#confidenceWarning').style.display = 'none';
+        $('#nutritionBox').style.display = 'block';
+        $('#correctionBox').hidden = false;
+        $('#correctionBox').hidden = false; $('#correctedFood').value = '';
+        await loadNutrition(predictedFood);
+      } catch (error) {
+        if (currentRequest !== requestNumber) return;
+        $('#winnerName').textContent = tr('foodError'); $('#analysisStatus').textContent = '';
+        $('#error').textContent = error.message || tr('foodError'); $('#error').style.display = 'block';
+      }
+    }
+    fileInput.addEventListener('change', () => { const file = fileInput.files && fileInput.files[0]; if (!file) return; stopCamera(); selectPhoto(file,URL.createObjectURL(file)); });
+    cameraButton.addEventListener('click', async () => {
+      $('#error').style.display = 'none';
+      try {
+        selectedFile = null; predictedFood = ''; $('#correctionBox').hidden = true;
+        $('#clearPhotoButton').hidden = false;
+        stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});
+        video.srcObject = stream; imagePreview.style.display = 'none'; placeholder.style.display = 'none'; video.style.display = 'block';
+        cameraButton.hidden = true; captureButton.hidden = false; stopCameraButton.hidden = false;
+      } catch { $('#error').textContent = tr('cameraError'); $('#error').style.display = 'block'; }
+    });
+    captureButton.addEventListener('click', () => {
+      const canvas = document.createElement('canvas'); canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+      canvas.getContext('2d').drawImage(video,0,0);
+      canvas.toBlob(blob => { if (!blob) return; stopCamera(); selectPhoto(new File([blob],'camera-photo.jpg',{type:'image/jpeg'}),URL.createObjectURL(blob)); },'image/jpeg',.92);
+    });
+    stopCameraButton.addEventListener('click',stopCamera);
+    $('#nutritionFood').addEventListener('change',calculateNutrition); $('#servingGrams').addEventListener('input',calculateNutrition);
+    $('#correctionForm').addEventListener('submit',async event => {
+      event.preventDefault(); const form = event.currentTarget; const corrected = $('#correctedFood').value.trim(); if (!corrected || !selectedFile || !predictedFood) return;
+      const submit = form.querySelector('button'), status = $('#correctionStatus');
+      submit.disabled = true; status.textContent = tr('saving'); status.style.display = 'block';
+      const body = new FormData(); body.append('file',selectedFile); body.append('predicted_food',predictedFood); body.append('corrected_food',corrected);
+      try {
+        const response = await fetch('/feedback',{method:'POST',body}), data = await response.json();
+        if (!response.ok) throw new Error(data.detail || tr('saveError'));
+        $('#winnerName').textContent = corrected; status.textContent = tr('saved');
+        form.querySelectorAll('input,button').forEach(control => { control.disabled = true; });
+        await loadNutrition(corrected);
+      } catch (error) { status.textContent = error.message || tr('saveError'); }
+      finally { submit.disabled = false; }
+    });
+    function escapeHtml(value) { return value.replace(/[&<>"']/g,char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char])); }
+    $('#preview').addEventListener('dragover',event => event.preventDefault());
+    $('#preview').addEventListener('drop',event => { event.preventDefault(); const file=event.dataTransfer.files[0]; if(file&&file.type.startsWith('image/')){stopCamera();selectPhoto(file,URL.createObjectURL(file));} });
+    window.addEventListener('beforeunload',stopCamera);
+  </script>
+</body>
+</html>

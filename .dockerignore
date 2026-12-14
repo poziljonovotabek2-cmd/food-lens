@@ -1,0 +1,9 @@
+.git
+.venv
+.env
+models/
+__pycache__
+*.py[cod]
+Food101_model.pt
+feedback/
+*.log
