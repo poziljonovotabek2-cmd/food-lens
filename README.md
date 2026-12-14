@@ -1,0 +1,75 @@
+# Food-101 FastAPI
+
+This app serves the EfficientNet-B0 Food-101 model trained in Colab. It returns the top food guesses for an uploaded image and can estimate calories and macros using a USDA FoodData Central record and a serving weight entered by the user.
+
+## 1. Put the model files here
+
+Copy these two files from Google Drive into this project folder:
+
+- `Food101_model.pt`
+- `food101_classes.json`
+
+In the Colab notebook, after the cell that defines `classes`, run this once to create the class list in Drive:
+
+```python
+import json
+from google.colab import drive
+
+drive.mount("/content/drive")
+with open("/content/drive/MyDrive/food101_classes.json", "w") as f:
+    json.dump(classes, f)
+```
+
+Then download both files from Drive and place them beside `main.py`. The labels must be in the same order as the model's 101 output classes.
+
+## 2. Install the environment on the SSD
+
+```bash
+python3 -m venv --copies /mnt/ssd/food101-api-venv
+source /mnt/ssd/food101-api-venv/bin/activate
+export PIP_CACHE_DIR=/mnt/ssd/pip-cache
+export TMPDIR=/mnt/ssd/tmp
+python -m pip install --upgrade pip
+python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r requirements.txt
+```
+
+The environment and packages are already installed at `/mnt/ssd/food101-api-venv` on this laptop. To select it in VS Code, open the Command Palette (`Ctrl+Shift+P`), choose **Python: Select Interpreter**, then choose **Enter interpreter path** and enter:
+
+```text
+/mnt/ssd/food101-api-venv/bin/python
+```
+
+## 3. Run the app and API
+
+In the VS Code terminal, from this project folder, activate the SSD environment and start the server:
+
+```bash
+source /mnt/ssd/food101-api-venv/bin/activate
+uvicorn main:app --reload
+```
+
+Open <http://127.0.0.1:8000> for the food photo app. Choose or take a photo; the app automatically shows the top food guess and an estimated nutrition panel. The portion defaults to 250 g and can be changed. A low-confidence result (below 20%) shows a warning, but the classifier can still confidently mislabel non-food images because it only knows the 101 Food-101 categories. Camera access is available on localhost when the browser grants permission. The app supports English and Russian. Open <http://127.0.0.1:8000/docs> to use the API directly. Keep the `.pt` checkpoint local; it is excluded from Git by `.gitignore`.
+
+For nutrition estimates, choose **Find USDA food matches**, select the record that best matches the dish and its preparation, then enter the food's weight in grams. The app scales USDA values per 100 g to that portion. It cannot determine portion weight from the photo, and recipes can differ substantially. FoodData Central is the nutrient-data source; the published data are public domain under CC0. The app uses USDA's `DEMO_KEY` by default for initial exploration, with low rate limits. For regular use, request a free data.gov key from the [USDA API guide](https://fdc.nal.usda.gov/api-guide/) and set it before starting Uvicorn:
+
+```bash
+export FDC_API_KEY="your-data-gov-key"
+```
+
+The key stays on the server and is not sent to the browser. The Food-101 model itself remains a food classifier; nutrition is looked up rather than predicted from the image. The user can submit a corrected label; the original photo and label are saved under `feedback/` (ignored by Git) for future reviewed fine-tuning. Corrections do **not** update model weights immediately. Fine-tune on a batch of reviewed examples, then validate the new checkpoint before replacing the current one.
+
+To store either file elsewhere, set `FOOD101_MODEL_PATH` or `FOOD101_CLASSES_PATH` before starting Uvicorn.
+
+## Deploy on AWS with Supabase
+
+The `Dockerfile` and `compose.yaml` run the app and Caddy on a Linux server. Supabase hosts PostgreSQL. The app connects to it with `DATABASE_URL`; it stores correction labels, timestamps, and JPEGs in the `food_feedback` table. The connection string belongs only in the server's private `.env` file, which Git ignores. This setup serves plain HTTP on port 80 for a temporary IP-based URL; use a domain and HTTPS before relying on camera access or sending sensitive information.
+
+1. Create a Supabase project near the AWS region you plan to use. In **Connect**, copy the Session Pooler URI and make sure it uses TLS (`sslmode=require`). Put that URI in `.env` as `DATABASE_URL`; substitute the actual project reference and database password. Never put the URI in browser JavaScript or commit it.
+2. Create a Linux AWS server with enough RAM for CPU inference. Install Docker Engine and its Compose plugin.
+3. For the temporary IP URL, allow inbound TCP port 80 in the AWS firewall. Plain HTTP does not encrypt traffic; use a domain and HTTPS before enabling the camera or inviting people to send private images.
+4. Copy this project to the server. Create `.env` from `.env.example`, set `DATABASE_URL`, and keep `.env` private.
+5. Create `models/` and copy `Food101_model.pt` into it. The model file is deliberately excluded from Git and the Docker image.
+6. Start the app with `docker compose up -d --build`. Open `http://server-ip` after the containers start. To use HTTPS later, point a domain to the server and configure Caddy with that domain.
+
+On first startup, the API creates the `food_feedback` table in Supabase Postgres. A database connection failure prevents startup, so confirm the URI and database network access if the app container exits. The photos are stored as Postgres `BYTEA` values in this first version; monitor Supabase database usage as users send corrections. `FDC_API_KEY` may be set in `.env`; otherwise, the low-limit USDA `DEMO_KEY` is used. See the official [Caddy HTTPS requirements](https://caddyserver.com/docs/automatic-https) for DNS and firewall details.
