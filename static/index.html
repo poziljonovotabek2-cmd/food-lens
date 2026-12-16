@@ -85,6 +85,22 @@
     .meal-macros { text-align:right; white-space:nowrap; }
     .meal-remove { min-height:32px; padding:0 10px; background:transparent; color:var(--muted); font-size:12px; }
     .meal-empty { margin:18px 0 0; color:var(--muted); font-size:13px; }
+    .portion-presets { margin-top:12px; }
+    .preset-buttons { display:flex; flex-wrap:wrap; gap:8px; }
+    .preset-buttons button { min-height:36px; padding:0 12px; font-size:12px; }
+    .nutrition-caveat { margin:9px 0 0; color:var(--muted); font-size:11px; }
+    .favorite-action { margin-top:12px; }
+    .subsection { margin-top:22px; padding-top:19px; border-top:1px solid var(--line); }
+    .subsection h3 { margin:0 0 10px; font-size:15px; }
+    .favorite-list,.correction-list { display:grid; gap:8px; }
+    .favorite-item,.correction-item { display:flex; align-items:center; gap:12px; padding:12px; border-radius:12px; background:var(--soft); }
+    .favorite-info,.correction-info { flex:1; min-width:0; }
+    .favorite-info strong,.correction-info strong { display:block; text-transform:capitalize; }
+    .favorite-info span,.correction-info span { color:var(--muted); font-size:12px; }
+    .favorite-item button,.correction-item button { min-height:34px; padding:0 10px; font-size:12px; }
+    .favorite-item button.secondary { background:var(--paper); }
+    .correction-status { flex-shrink:0; padding:4px 8px; border-radius:999px; background:var(--soft-green); color:var(--green); font-size:11px; font-weight:700; }
+    .subsection-empty { margin:0; color:var(--muted); font-size:13px; }
     .correction-box { margin-top:20px; padding-top:18px; border-top:1px solid var(--line); }
     .correction-box h3 { margin:0 0 5px; font-size:15px; }
     .correction-box p { margin:0 0 10px; color:var(--muted); font-size:12px; }
@@ -125,7 +141,7 @@
         <div class="card-head"><h2 data-i18n="resultTitle">Food result</h2><span class="step" data-i18n="step2">STEP 02</span></div>
         <div class="result-empty" id="emptyResults"><div><div class="spark">✧</div><strong data-i18n="ready">Ready when you are</strong><span data-i18n="readyHint">Your top food result will appear here.</span></div></div>
         <div class="results" id="results" aria-live="polite">
-          <div class="winner" id="winnerPanel" hidden><div class="label" data-i18n="topFood">Top food match</div><div class="winner-name" id="winnerName"></div></div>
+          <div class="winner" id="winnerPanel" hidden><div class="label" id="winnerLabel" data-i18n="topFood">Top food match</div><div class="winner-name" id="winnerName"></div></div>
           <div class="notice" id="confidenceWarning" role="status"></div>
           <p id="analysisStatus" class="nutrition-copy" aria-live="polite"></p>
         </div>
@@ -140,9 +156,12 @@
             <div class="nutrition-controls">
               <label><span class="field-label" data-i18n="portionWeight">Portion weight (g)</span><input id="servingGrams" type="number" min="1" max="5000" step="1" value="250"></label>
             </div>
+            <div class="portion-presets"><span class="field-label" data-i18n="servingPresets">Serving size shortcut</span><div class="preset-buttons"><button class="secondary" type="button" data-serving-grams="150" data-i18n="smallPreset">Small · 150 g</button><button class="secondary" type="button" data-serving-grams="250" data-i18n="mediumPreset">Medium · 250 g</button><button class="secondary" type="button" data-serving-grams="400" data-i18n="largePreset">Large · 400 g</button></div><p class="nutrition-caveat" data-i18n="portionCaveat">Presets are rough guides. Actual nutrition depends on the portion and recipe.</p></div>
           </div>
           <div class="macro-grid" id="macroGrid" hidden></div>
           <p class="nutrition-source" id="nutritionSource"></p>
+          <button class="secondary favorite-action" id="favoriteButton" type="button" hidden data-i18n="saveFavorite">☆ Save favorite</button>
+          <p class="nutrition-copy" id="favoriteStatus" role="status" hidden></p>
           <p class="error" id="nutritionError" role="alert"></p>
         </section>
         <section class="correction-box" id="correctionBox" hidden>
@@ -155,18 +174,20 @@
     </section>
     <section class="card meal-section" aria-labelledby="mealHistoryTitle">
       <div class="card-head"><h2 id="mealHistoryTitle" data-i18n="mealHistoryTitle">Meal history</h2><span class="step" data-i18n="savedLocally">SAVED IN THIS BROWSER</span></div>
+      <div class="subsection" style="margin-top:0;padding-top:0;border-top:0"><h3 data-i18n="favoritesTitle">Favorite foods</h3><div class="favorite-list" id="favoriteList"></div><p class="subsection-empty" id="favoriteEmpty" data-i18n="favoriteEmpty">Save a food and portion to reuse it here.</p><p class="error" id="favoriteStorageError" role="alert" data-i18n="favoriteStorageFailed">Could not save favorites in this browser.</p></div>
       <h3 class="list-title" data-i18n="todaySummary">Today’s nutrition estimate</h3>
       <div class="daily-grid" id="dailyGrid" aria-live="polite"></div>
       <div class="meal-list" id="mealList" aria-live="polite"></div>
       <p class="meal-empty" id="mealEmpty" data-i18n="mealEmpty">Your saved meals will appear here after nutrition is calculated.</p>
       <p class="error" id="mealStorageError" role="alert" data-i18n="storageFailed">Could not save meal history in this browser. Check its storage settings.</p>
+      <div class="subsection"><h3 data-i18n="correctionsTitle">Corrections sent for review</h3><p class="nutrition-copy" data-i18n="correctionsIntro">This browser shows corrections you submitted. The server keeps each one pending for human review; corrections do not train the model automatically.</p><div class="correction-list" id="correctionList"></div><p class="subsection-empty" id="correctionEmpty" data-i18n="correctionEmpty">No corrections submitted from this browser yet.</p><p class="error" id="correctionStorageError" role="alert" data-i18n="correctionStorageFailed">The correction was sent, but this browser could not save its list entry.</p></div>
     </section>
     <footer><span data-i18n="footerNote">Food-101 recognizes 101 food categories. Results are estimates, not nutrition advice.</span><a href="/docs" data-i18n="apiDocs">API documentation</a></footer>
   </main>
   <script>
     const words = {
-      en: {badge:'Food-101 · AI demo',eyebrow:'Your food recognition app',headline:'What’s on your plate?',intro:'Take a photo or choose one from your device. The model will suggest its closest food match.',photoTitle:'Add a food photo',step1:'STEP 01',step2:'STEP 02',photoPlaceholder:'Your photo will show here',uploadLink:'Upload a photo',uploadHint:'or choose the camera below',choosePhoto:'▧ Choose another photo',clearPhoto:'✕ Clear photo',camera:'◎ Use camera',capture:'Take photo',closeCamera:'Close camera',photoTip:'Best results: good lighting, one dish, and the food filling most of the frame.',resultTitle:'Food result',ready:'Ready when you are',readyHint:'Your top food result will appear here.',topFood:'Top food match',nutritionTitle:'Calories & macros',nutritionIntro:'Instant USDA estimate for 250 g (editable). Adjust the portion or food match.',nutritionMatch:'USDA food match',portionWeight:'Portion weight (g)',wrongTitle:'Was the food name wrong?',wrongIntro:'Type the correct name. We’ll save it for review before any future model training.',correctPlaceholder:'Type the right food name',sendCorrection:'Correct',mealHistoryTitle:'Meal history',savedLocally:'SAVED IN THIS BROWSER',todaySummary:'Today’s nutrition estimate',mealEmpty:'Your saved meals will appear here after nutrition is calculated.',storageFailed:'Could not save meal history in this browser. Check its storage settings.',removeMeal:'Remove',calories:'Calories',protein:'Protein',carbs:'Carbohydrates',fat:'Fat',source:(g,n)=>`Estimate for ${g} g · ${n} · USDA FoodData Central. Recipe differences can change the actual values.`,footerNote:'Food-101 recognizes 101 food categories. Results are estimates, not nutrition advice.',apiDocs:'API documentation',analyzing:'Recognizing the food…',lookingNutrition:'Finding a nutrition match…',nutritionFailed:'Food identified, but nutrition data could not be loaded.',foodError:'Could not identify this image. Please try another photo.',cameraError:'Camera could not open. Check browser permission, or upload a photo.',nutritionMissing:'No USDA record with complete nutrition data was found.',weightError:'Enter a portion weight from 1 to 5,000 grams.',saving:'Saving correction…',saved:'Correction saved for review; it will not train the model automatically.',saveError:'Could not save this correction. Try again.',switchLanguage:'Switch language',themeDark:'Switch to dark theme',themeLight:'Switch to light theme'},
-      ru: {badge:'Food-101 · AI демо',eyebrow:'Приложение для распознавания еды',headline:'Что у вас на тарелке?',intro:'Сфотографируйте блюдо или выберите фото. Модель предложит наиболее похожий вариант.',photoTitle:'Добавьте фото еды',step1:'ШАГ 01',step2:'ШАГ 02',photoPlaceholder:'Здесь появится фото',uploadLink:'Загрузить фото',uploadHint:'или включите камеру ниже',choosePhoto:'▧ Выбрать другое фото',clearPhoto:'✕ Удалить фото',camera:'◎ Камера',capture:'Сделать фото',closeCamera:'Закрыть камеру',photoTip:'Для лучшего результата: хорошее освещение, одно блюдо и крупный план.',resultTitle:'Результат',ready:'Готово к распознаванию',readyHint:'Здесь появится лучший вариант.',topFood:'Наиболее вероятное блюдо',nutritionTitle:'Калории и БЖУ',nutritionIntro:'Быстрая оценка USDA для 250 г (можно изменить). Измените вес или продукт.',nutritionMatch:'Продукт USDA',portionWeight:'Вес порции (г)',wrongTitle:'Название блюда неверное?',wrongIntro:'Введите правильное название. Мы сохраним его для проверки перед будущим обучением модели.',correctPlaceholder:'Введите правильное название',sendCorrection:'Исправить',mealHistoryTitle:'История блюд',savedLocally:'СОХРАНЕНО В ЭТОМ БРАУЗЕРЕ',todaySummary:'Питание за сегодня (оценка)',mealEmpty:'Сохранённые блюда появятся здесь после расчёта питания.',storageFailed:'Не удалось сохранить историю в этом браузере. Проверьте настройки хранилища.',removeMeal:'Удалить',calories:'Калории',protein:'Белки',carbs:'Углеводы',fat:'Жиры',source:(g,n)=>`Оценка для ${g} г · ${n} · USDA FoodData Central. Рецепт влияет на результат.`,footerNote:'Food-101 распознаёт 101 категорию блюд. Значения примерные, это не медицинская рекомендация.',apiDocs:'Документация API',analyzing:'Распознаём блюдо…',lookingNutrition:'Ищем данные о питании…',nutritionFailed:'Блюдо распознано, но данные о питании не загрузились.',foodError:'Не удалось распознать фото. Попробуйте другое.',cameraError:'Не удалось включить камеру. Проверьте разрешение браузера или загрузите фото.',nutritionMissing:'Не найдена запись USDA с полными данными о питании.',weightError:'Введите вес порции от 1 до 5000 г.',saving:'Сохраняем исправление…',saved:'Исправление сохранено для проверки; модель не обучается автоматически.',saveError:'Не удалось сохранить исправление. Попробуйте ещё раз.',switchLanguage:'Сменить язык',themeDark:'Включить тёмную тему',themeLight:'Включить светлую тему'}
+      en: {badge:'Food-101 · AI demo',eyebrow:'Your food recognition app',headline:'What’s on your plate?',intro:'Take a photo or choose one from your device. The model will suggest its closest food match.',photoTitle:'Add a food photo',step1:'STEP 01',step2:'STEP 02',photoPlaceholder:'Your photo will show here',uploadLink:'Upload a photo',uploadHint:'or choose the camera below',choosePhoto:'▧ Choose another photo',clearPhoto:'✕ Clear photo',camera:'◎ Use camera',capture:'Take photo',closeCamera:'Close camera',photoTip:'Best results: good lighting, one dish, and the food filling most of the frame.',resultTitle:'Food result',ready:'Ready when you are',readyHint:'Your top food result will appear here.',topFood:'Top food match',savedFood:'Saved favorite',nutritionTitle:'Calories & macros',nutritionIntro:'Instant USDA estimate for 250 g (editable). Adjust the portion or food match.',nutritionMatch:'USDA food match',portionWeight:'Portion weight (g)',servingPresets:'Serving size shortcut',smallPreset:'Small · 150 g',mediumPreset:'Medium · 250 g',largePreset:'Large · 400 g',portionCaveat:'Presets are rough guides. Actual nutrition depends on the portion and recipe.',saveFavorite:'☆ Save favorite',favoriteSaved:'Favorite saved. Reusing it adds a new meal estimate.',favoritesTitle:'Favorite foods',favoriteEmpty:'Save a food and portion to reuse it here.',useFavorite:'Use',removeFavorite:'Remove',favoriteStorageFailed:'Could not save favorites in this browser.',correctionsTitle:'Corrections sent for review',correctionsIntro:'This browser shows corrections you submitted. The server stores each one for human review; corrections do not train the model automatically.',correctionEmpty:'No corrections submitted from this browser yet.',sentForReview:'Sent for review',correctionStorageFailed:'The correction was sent, but this browser could not save its list entry.',mealHistoryTitle:'Meal history',savedLocally:'SAVED IN THIS BROWSER',todaySummary:'Today’s nutrition estimate',mealEmpty:'Your saved meals will appear here after nutrition is calculated.',storageFailed:'Could not save meal history in this browser. Check its storage settings.',removeMeal:'Remove',calories:'Calories',protein:'Protein',carbs:'Carbohydrates',fat:'Fat',source:(g,n)=>`Estimate for ${g} g · ${n} · USDA FoodData Central. Recipe differences can change the actual values.`,footerNote:'Food-101 recognizes 101 food categories. Results are estimates, not nutrition advice.',apiDocs:'API documentation',analyzing:'Recognizing the food…',lookingNutrition:'Finding a nutrition match…',nutritionFailed:'Food identified, but nutrition data could not be loaded.',foodError:'Could not identify this image. Please try another photo.',cameraError:'Camera could not open. Check browser permission, or upload a photo.',nutritionMissing:'No USDA record with complete nutrition data was found.',weightError:'Enter a portion weight from 1 to 5,000 grams.',saving:'Saving correction…',saved:'Correction saved for review; it will not train the model automatically.',saveError:'Could not save this correction. Try again.',switchLanguage:'Switch language',themeDark:'Switch to dark theme',themeLight:'Switch to light theme'},
+      ru: {badge:'Food-101 · AI демо',eyebrow:'Приложение для распознавания еды',headline:'Что у вас на тарелке?',intro:'Сфотографируйте блюдо или выберите фото. Модель предложит наиболее похожий вариант.',photoTitle:'Добавьте фото еды',step1:'ШАГ 01',step2:'ШАГ 02',photoPlaceholder:'Здесь появится фото',uploadLink:'Загрузить фото',uploadHint:'или включите камеру ниже',choosePhoto:'▧ Выбрать другое фото',clearPhoto:'✕ Удалить фото',camera:'◎ Камера',capture:'Сделать фото',closeCamera:'Закрыть камеру',photoTip:'Для лучшего результата: хорошее освещение, одно блюдо и крупный план.',resultTitle:'Результат',ready:'Готово к распознаванию',readyHint:'Здесь появится лучший вариант.',topFood:'Наиболее вероятное блюдо',savedFood:'Сохранённое блюдо',nutritionTitle:'Калории и БЖУ',nutritionIntro:'Быстрая оценка USDA для 250 г (можно изменить). Измените вес или продукт.',nutritionMatch:'Продукт USDA',portionWeight:'Вес порции (г)',servingPresets:'Быстрый выбор порции',smallPreset:'Маленькая · 150 г',mediumPreset:'Средняя · 250 г',largePreset:'Большая · 400 г',portionCaveat:'Это примерные значения. Питательность зависит от порции и рецепта.',saveFavorite:'☆ Сохранить в избранное',favoriteSaved:'Блюдо сохранено. При повторном выборе добавится новая запись.',favoritesTitle:'Избранные блюда',favoriteEmpty:'Сохраните блюдо и размер порции, чтобы быстро использовать их снова.',useFavorite:'Выбрать',removeFavorite:'Удалить',favoriteStorageFailed:'Не удалось сохранить избранное в этом браузере.',correctionsTitle:'Исправления на проверке',correctionsIntro:'Здесь показаны исправления, отправленные из этого браузера. Сервер сохраняет их для проверки человеком; они не обучают модель автоматически.',correctionEmpty:'Вы ещё не отправляли исправления из этого браузера.',sentForReview:'Отправлено на проверку',correctionStorageFailed:'Исправление отправлено, но браузер не смог сохранить запись в списке.',wrongTitle:'Название блюда неверное?',wrongIntro:'Введите правильное название. Мы сохраним его для проверки перед будущим обучением модели.',correctPlaceholder:'Введите правильное название',sendCorrection:'Исправить',mealHistoryTitle:'История блюд',savedLocally:'СОХРАНЕНО В ЭТОМ БРАУЗЕРЕ',todaySummary:'Питание за сегодня (оценка)',mealEmpty:'Сохранённые блюда появятся здесь после расчёта питания.',storageFailed:'Не удалось сохранить историю в этом браузере. Проверьте настройки хранилища.',removeMeal:'Удалить',calories:'Калории',protein:'Белки',carbs:'Углеводы',fat:'Жиры',source:(g,n)=>`Оценка для ${g} г · ${n} · USDA FoodData Central. Рецепт влияет на результат.`,footerNote:'Food-101 распознаёт 101 категорию блюд. Значения примерные, это не медицинская рекомендация.',apiDocs:'Документация API',analyzing:'Распознаём блюдо…',lookingNutrition:'Ищем данные о питании…',nutritionFailed:'Блюдо распознано, но данные о питании не загрузились.',foodError:'Не удалось распознать фото. Попробуйте другое.',cameraError:'Не удалось включить камеру. Проверьте разрешение браузера или загрузите фото.',nutritionMissing:'Не найдена запись USDA с полными данными о питании.',weightError:'Введите вес порции от 1 до 5000 г.',saving:'Сохраняем исправление…',saved:'Исправление сохранено для проверки; модель не обучается автоматически.',saveError:'Не удалось сохранить исправление. Попробуйте ещё раз.',switchLanguage:'Сменить язык',themeDark:'Включить тёмную тему',themeLight:'Включить светлую тему'}
     };
     let language = localStorage.getItem('food-lens-language') || 'en';
     const $ = selector => document.querySelector(selector);
@@ -181,17 +202,19 @@
       $('#languageToggle').textContent = language.toUpperCase();
       $('#languageToggle').setAttribute('aria-label', tr('switchLanguage'));
       $('#confidenceWarning').textContent = confidenceWarnings[language];
+      $('#winnerLabel').textContent = $('#winnerLabel').dataset.mode === 'favorite' ? tr('savedFood') : tr('topFood');
       const dark = document.documentElement.dataset.theme === 'dark';
       $('#themeToggle').title = tr(dark ? 'themeLight' : 'themeDark');
       $('#themeToggle').setAttribute('aria-label', tr(dark ? 'themeLight' : 'themeDark'));
     }
     applyLanguage();
-    $('#languageToggle').addEventListener('click', () => { language = language === 'en' ? 'ru' : 'en'; localStorage.setItem('food-lens-language', language); applyLanguage(); renderMeals(); if (nutritionFoods.length) calculateNutrition(); });
+    $('#languageToggle').addEventListener('click', () => { language = language === 'en' ? 'ru' : 'en'; localStorage.setItem('food-lens-language', language); applyLanguage(); renderMeals(); renderFavorites(); renderCorrections(); if (nutritionFoods.length) calculateNutrition(); });
 
     const fileInput = $('#fileInput'), imagePreview = $('#imagePreview'), video = $('#cameraVideo'), placeholder = $('#placeholder');
     const cameraButton = $('#cameraButton'), captureButton = $('#captureButton'), stopCameraButton = $('#stopCameraButton');
     let selectedFile = null, stream = null, nutritionFoods = [], predictedFood = '', requestNumber = 0, currentPreviewUrl = null, currentMealId = null;
     const mealStorageKey = 'food-lens-meals-v1';
+    const favoriteStorageKey = 'food-lens-favorites-v1', correctionStorageKey = 'food-lens-corrections-v1';
     function localDateKey(date = new Date()) { return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`; }
     function readMeals() {
       try { const meals = JSON.parse(localStorage.getItem(mealStorageKey) || '[]'); return Array.isArray(meals) ? meals : []; }
@@ -200,6 +223,24 @@
     function saveMeals(meals) {
       try { localStorage.setItem(mealStorageKey,JSON.stringify(meals)); $('#mealStorageError').style.display = 'none'; return true; }
       catch { $('#mealStorageError').style.display = 'block'; return false; }
+    }
+    function readLocalList(key) {
+      try { const values = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(values) ? values : []; }
+      catch { return []; }
+    }
+    function saveLocalList(key,values,errorSelector) {
+      try { localStorage.setItem(key,JSON.stringify(values)); $(errorSelector).style.display = 'none'; return true; }
+      catch { $(errorSelector).style.display = 'block'; return false; }
+    }
+    function renderFavorites() {
+      const favorites=readLocalList(favoriteStorageKey).sort((a,b)=>a.food.localeCompare(b.food));
+      $('#favoriteList').innerHTML=favorites.map(favorite=>`<article class="favorite-item"><div class="favorite-info"><strong>${escapeHtml(favorite.food)}</strong><span>${favorite.grams} g · ${escapeHtml(favorite.match)}</span></div><button type="button" data-use-favorite="${escapeHtml(String(favorite.id))}">${tr('useFavorite')}</button><button type="button" class="secondary" data-remove-favorite="${escapeHtml(String(favorite.id))}">${tr('removeFavorite')}</button></article>`).join('');
+      $('#favoriteEmpty').hidden=favorites.length>0;
+    }
+    function renderCorrections() {
+      const corrections=readLocalList(correctionStorageKey).sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
+      $('#correctionList').innerHTML=corrections.map(item=>`<article class="correction-item"><div class="correction-info"><strong>${escapeHtml(item.predictedFood)} → ${escapeHtml(item.correctedFood)}</strong><span>${new Date(item.createdAt).toLocaleString(language==='ru'?'ru-RU':'en-US',{dateStyle:'medium',timeStyle:'short'})}</span></div><span class="correction-status">${tr('sentForReview')}</span></article>`).join('');
+      $('#correctionEmpty').hidden=corrections.length>0;
     }
     function renderMeals() {
       const meals = readMeals(), todayKey = localDateKey();
@@ -217,7 +258,12 @@
       const button = event.target.closest('[data-remove-meal]'); if (!button) return;
       saveMeals(readMeals().filter(meal=>String(meal.id)!==button.dataset.removeMeal)); renderMeals();
     });
-    renderMeals();
+    $('#favoriteList').addEventListener('click',event=>{
+      const use=event.target.closest('[data-use-favorite]'), remove=event.target.closest('[data-remove-favorite]');
+      if(use) applyFavorite(use.dataset.useFavorite);
+      if(remove) { saveLocalList(favoriteStorageKey,readLocalList(favoriteStorageKey).filter(item=>String(item.id)!==remove.dataset.removeFavorite),'#favoriteStorageError'); renderFavorites(); }
+    });
+    renderMeals(); renderFavorites(); renderCorrections();
     function setTheme(theme) {
       document.documentElement.dataset.theme = theme; localStorage.setItem('food-lens-theme', theme);
       const dark = theme === 'dark'; $('#themeToggle').textContent = dark ? '☀' : '☾';
@@ -237,12 +283,13 @@
       requestNumber++;
       stopCamera();
       if (currentPreviewUrl) URL.revokeObjectURL(currentPreviewUrl);
-      currentPreviewUrl = null; selectedFile = null; predictedFood = ''; nutritionFoods = [];
+      currentPreviewUrl = null; selectedFile = null; predictedFood = ''; nutritionFoods = []; currentMealId = null;
       imagePreview.removeAttribute('src'); imagePreview.style.display = 'none';
       placeholder.style.display = 'block'; fileInput.value = '';
       $('#clearPhotoButton').hidden = true;
       $('#results').style.display = 'none'; $('#emptyResults').style.display = 'grid';
       $('#winnerPanel').hidden = true; $('#winnerName').textContent = '';
+      $('#winnerLabel').dataset.mode = 'scan'; $('#winnerLabel').textContent = tr('topFood');
       $('#confidenceWarning').style.display = 'none'; $('#analysisStatus').textContent = '';
       $('#nutritionBox').style.display = 'none'; $('#macroGrid').hidden = true;
       $('#nutritionSelectWrap').hidden = true; $('#nutritionSource').textContent = '';
@@ -250,6 +297,7 @@
       $('#correctionForm').reset(); $('#correctionForm').querySelectorAll('input,button').forEach(control => { control.disabled = false; });
       $('#servingGrams').value = '250'; $('#nutritionFood').innerHTML = '';
       $('#correctionStatus').style.display = 'none'; $('#error').style.display = 'none';
+      $('#favoriteStatus').hidden = true;
     }
     $('#clearPhotoButton').addEventListener('click', clearPhoto);
     function chooseFile() { fileInput.value = ''; fileInput.click(); }
@@ -267,10 +315,12 @@
       $('#error').style.display = 'none'; $('#nutritionError').style.display = 'none';
       $('#emptyResults').style.display = 'none'; $('#results').style.display = 'block';
       $('#winnerPanel').hidden = true; $('#winnerName').textContent = '';
+      $('#winnerLabel').dataset.mode = 'scan'; $('#winnerLabel').textContent = tr('topFood');
       $('#analysisStatus').textContent = tr('analyzing');
       $('#nutritionBox').style.display = 'none'; $('#macroGrid').hidden = true;
       $('#nutritionSelectWrap').hidden = true; $('#nutritionSource').textContent = '';
       $('#correctionBox').hidden = true; $('#correctionStatus').style.display = 'none';
+      $('#favoriteStatus').hidden = true;
       $('#confidenceWarning').style.display = 'none';
       analyzePhoto();
     }
@@ -303,11 +353,39 @@
       const macros = [[tr('calories'),`${(n.calories_kcal*factor).toFixed(0)} kcal`],[tr('protein'),`${(n.protein_g*factor).toFixed(1)} g`],[tr('carbs'),`${(n.carbohydrates_g*factor).toFixed(1)} g`],[tr('fat'),`${(n.fat_g*factor).toFixed(1)} g`]];
       $('#macroGrid').innerHTML = macros.map(([label,value]) => `<div class="macro"><strong>${value}</strong><span>${label}</span></div>`).join('');
       $('#macroGrid').hidden = false; $('#nutritionSource').textContent = tr('source')(grams,food.description);
+      $('#favoriteButton').hidden = false;
       const meals = readMeals(), existing = meals.find(meal=>meal.id===currentMealId), savedAt = existing?.createdAt || new Date().toISOString();
       const meal = {id:currentMealId,createdAt:savedAt,dateKey:existing?.dateKey || localDateKey(new Date(savedAt)),food:$('#winnerName').textContent || predictedFood,match:food.description,grams,calories:n.calories_kcal*factor,protein:n.protein_g*factor,carbs:n.carbohydrates_g*factor,fat:n.fat_g*factor};
       const index = meals.findIndex(item=>item.id===currentMealId); if(index<0) meals.push(meal); else meals[index]=meal;
       saveMeals(meals); renderMeals();
     }
+    function saveCurrentFavorite() {
+      if(!nutritionFoods.length) return;
+      const grams=Number($('#servingGrams').value), food=nutritionFoods[Number($('#nutritionFood').value)||0];
+      if(!Number.isFinite(grams)||grams<=0||grams>5000) { $('#nutritionError').textContent=tr('weightError'); $('#nutritionError').style.display='block'; return; }
+      const name=$('#winnerName').textContent||predictedFood;
+      const favorites=readLocalList(favoriteStorageKey), existing=favorites.find(item=>item.food.toLowerCase()===name.toLowerCase()&&item.match===food.description);
+      const favorite={id:existing?.id||`${Date.now()}-${Math.random().toString(36).slice(2)}`,food:name,match:food.description,grams,per_100g:food.per_100g};
+      if(existing) Object.assign(existing,favorite); else favorites.push(favorite);
+      if(saveLocalList(favoriteStorageKey,favorites,'#favoriteStorageError')) {
+        $('#favoriteStatus').textContent=tr('favoriteSaved'); $('#favoriteStatus').hidden=false; renderFavorites();
+      }
+    }
+    function applyFavorite(id) {
+      const favorite=readLocalList(favoriteStorageKey).find(item=>String(item.id)===String(id)); if(!favorite) return;
+      clearPhoto();
+      currentMealId=`${Date.now()}-${Math.random().toString(36).slice(2)}`; predictedFood=favorite.food;
+      nutritionFoods=[{description:favorite.match,per_100g:favorite.per_100g}];
+      $('#emptyResults').style.display='none'; $('#results').style.display='block'; $('#winnerPanel').hidden=false;
+      $('#winnerLabel').dataset.mode='favorite'; $('#winnerLabel').textContent=tr('savedFood'); $('#winnerName').textContent=favorite.food;
+      $('#nutritionBox').style.display='block'; $('#correctionBox').hidden=true; $('#nutritionSelectWrap').hidden=true;
+      $('#nutritionFood').innerHTML=`<option value="0">${escapeHtml(favorite.match)}</option>`; $('#nutritionFood').value='0'; $('#servingGrams').value=String(favorite.grams);
+      calculateNutrition();
+    }
+    $('#favoriteButton').addEventListener('click',saveCurrentFavorite);
+    document.querySelectorAll('[data-serving-grams]').forEach(button=>button.addEventListener('click',()=>{
+      $('#servingGrams').value=button.dataset.servingGrams; calculateNutrition();
+    }));
     async function analyzePhoto() {
       if (!selectedFile) return;
       const currentRequest = ++requestNumber, body = new FormData(); body.append('file',selectedFile);
@@ -366,6 +444,9 @@
         const response = await fetch('/feedback',{method:'POST',body}), data = await response.json();
         if (!response.ok) throw new Error(data.detail || tr('saveError'));
         $('#winnerName').textContent = corrected; status.textContent = tr('saved');
+        const savedCorrections=readLocalList(correctionStorageKey);
+        savedCorrections.push({id:data.id||`${Date.now()}-${Math.random().toString(36).slice(2)}`,createdAt:new Date().toISOString(),predictedFood,correctedFood:corrected,reviewStatus:data.review_status||'pending'});
+        if(saveLocalList(correctionStorageKey,savedCorrections.slice(-100),'#correctionStorageError')) renderCorrections();
         form.querySelectorAll('input,button').forEach(control => { control.disabled = true; });
         await loadNutrition(corrected);
       } catch (error) { status.textContent = error.message || tr('saveError'); }
