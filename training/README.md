@@ -61,12 +61,15 @@ runtime or mount a private Google Drive folder containing them:
 - This repository's `training/fine_tune.py`.
 
 The script makes a deterministic stratified validation split from the official
-training split, mixes approved feedback into training only, and uses early
-stopping based on validation macro accuracy. It then reports the original and
+training split, mixes approved feedback into training only, and logs validation
+metrics each epoch. It does not select a checkpoint using validation or test
+scores: it saves the final requested epoch, then reports the original and
 candidate model once on Food-101's official test split and writes per-class
-metrics. It removes obvious perceptual-hash matches between approved photos
-and test images before training. This is not a full duplicate-detection
-system, so review likely duplicates too.
+metrics. Treat the test comparison as one final check; changing settings based
+on the test score and rerunning turns it into training feedback. It removes
+obvious perceptual-hash matches between approved photos and test images before
+training. This is not a full duplicate-detection system, so review likely
+duplicates too.
 
 Example Colab command (adjust the paths):
 

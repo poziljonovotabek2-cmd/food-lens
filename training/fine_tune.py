@@ -224,9 +224,7 @@ def main() -> None:
     model = make_model(len(class_names), args.checkpoint, device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate, weight_decay=1e-4)
     loss_fn = nn.CrossEntropyLoss(label_smoothing=0.05)
-    best_macro = -1.0
-    best_state: dict[str, torch.Tensor] | None = None
-    patience, stale_epochs = 2, 0
+    last_state: dict[str, torch.Tensor] | None = None
     for epoch in range(1, args.epochs + 1):
         model.train()
         loss_total = sample_total = 0
@@ -245,21 +243,13 @@ def main() -> None:
             "validation_top1": metrics["top1_accuracy"],
             "validation_macro": metrics["macro_accuracy"],
         }))
-        if metrics["macro_accuracy"] > best_macro:
-            best_macro = metrics["macro_accuracy"]
-            best_state = {key: value.detach().cpu().clone() for key, value in model.state_dict().items()}
-            stale_epochs = 0
-        else:
-            stale_epochs += 1
-            if stale_epochs >= patience:
-                print("Stopping early: validation macro accuracy did not improve.")
-                break
+        last_state = {key: value.detach().cpu().clone() for key, value in model.state_dict().items()}
 
-    if best_state is None:
+    if last_state is None:
         raise RuntimeError("No candidate checkpoint was produced.")
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    torch.save(best_state, args.output)
-    model.load_state_dict(best_state)
+    torch.save(last_state, args.output)
+    model.load_state_dict(last_state)
     baseline = make_model(len(class_names), args.checkpoint, device)
     baseline_test = evaluate(baseline, test_loader, class_names, device)
     candidate_test = evaluate(model, test_loader, class_names, device)
