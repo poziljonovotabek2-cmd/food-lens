@@ -7,3 +7,5 @@ __pycache__
 Food101_model.pt
 feedback/
 *.log
+training/
+training_data/

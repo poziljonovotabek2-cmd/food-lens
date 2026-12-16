@@ -57,7 +57,7 @@ For nutrition estimates, choose **Find USDA food matches**, select the record th
 export FDC_API_KEY="your-data-gov-key"
 ```
 
-The key stays on the server and is not sent to the browser. The Food-101 model itself remains a food classifier; nutrition is looked up rather than predicted from the image. The user can submit a corrected label; the original photo and label are saved under `feedback/` (ignored by Git) for future reviewed fine-tuning. Corrections do **not** update model weights immediately. Fine-tune on a batch of reviewed examples, then validate the new checkpoint before replacing the current one.
+The key stays on the server and is not sent to the browser. The Food-101 model itself remains a food classifier; nutrition is looked up rather than predicted from the image. The user can submit a corrected label; the photo and correction are stored as pending review in Supabase (or under `feedback/` locally). Corrections do **not** update model weights automatically. See [`training/README.md`](training/README.md) for review, approved export, and Colab batch fine-tuning with validation and a candidate checkpoint.
 
 To store either file elsewhere, set `FOOD101_MODEL_PATH` or `FOOD101_CLASSES_PATH` before starting Uvicorn.
 
