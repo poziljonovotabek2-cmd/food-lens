@@ -179,6 +179,8 @@
             <label class="field-label" for="nutritionFood" data-i18n="nutritionMatch">USDA food match</label>
             <select id="nutritionFood"></select>
           </div>
+          <button class="secondary" id="confirmMatchButton" type="button" hidden data-i18n="confirmMatch">Confirm this food match</button>
+          <p id="matchConfirmStatus" class="nutrition-copy" role="status"></p>
           <div class="estimate-wrap" id="estimateWrap">
             <div class="nutrition-controls">
               <label><span class="field-label" data-i18n="portionWeight">Portion weight (g)</span><input id="servingGrams" type="number" min="1" max="5000" step="1" value="250"></label>
@@ -234,7 +236,8 @@
       en:{weeklyTitle:'Last 7 days · calories',goalTitle:'Optional daily calorie goal',goalLabel:'Daily goal (kcal)',goalPlaceholder:'Leave empty to skip',goalNoSet:'No daily goal set.',goalProgressText:(today,goal)=>`${today} of ${goal} kcal today`,goalInvalid:'Enter a goal from 1 to 10,000 kcal, or leave it empty.',weeklyAria:'Calories by day for the last seven days',exportJson:'Download JSON backup',exportCsv:'Download meals CSV',importJson:'Import JSON backup',backupNote:'JSON backup includes meals, favorites, correction list, and your optional goal. CSV contains meals only. Import merges entries with this browser.',exportDone:'Backup downloaded.',importDone:'Backup merged into this browser.',importFailed:'Could not import this backup. Choose a valid Food Lens JSON file.',backupLimit:'JSON backup file must be 5 MB or smaller.'},
       ru:{weeklyTitle:'Калории за последние 7 дней',goalTitle:'Необязательная цель по калориям',goalLabel:'Цель на день (ккал)',goalPlaceholder:'Оставьте пустым, чтобы пропустить',goalNoSet:'Дневная цель не задана.',goalProgressText:(today,goal)=>`Сегодня: ${today} из ${goal} ккал`,goalInvalid:'Введите цель от 1 до 10 000 ккал или оставьте поле пустым.',weeklyAria:'Калории по дням за последние семь дней',exportJson:'Скачать JSON-копию',exportCsv:'Скачать CSV блюд',importJson:'Импортировать JSON-копию',backupNote:'JSON-копия содержит историю, избранное, список исправлений и цель. CSV содержит только блюда. Импорт объединяет записи с данными этого браузера.',exportDone:'Резервная копия скачана.',importDone:'Резервная копия объединена с данными браузера.',importFailed:'Не удалось импортировать. Выберите корректный файл Food Lens JSON.',backupLimit:'Размер JSON-файла не должен превышать 5 МБ.'}
     };
-    const tr = key => featureWords[language]?.[key] ?? words[language][key];
+    const matchWords={en:{confirmMatch:'Confirm this food match',matchConfirmed:'Match confirmed. Save the meal when ready.'},ru:{confirmMatch:'Подтвердить выбор блюда',matchConfirmed:'Выбор подтверждён. Теперь сохраните блюдо.'}};
+    const tr = key => matchWords[language]?.[key] ?? featureWords[language]?.[key] ?? words[language][key];
     const confidenceWarnings = {en:'I’m not confident enough to identify this photo, so no food or nutrition result is shown. Please upload a clear photo of food.',ru:'Уверенности для распознавания недостаточно, поэтому результат и данные о питании не показаны. Загрузите чёткое фото еды.'};
     const introCaveats = {en:'Take a photo or choose one from your device. The model knows 101 food categories, so non-food or unfamiliar dishes can still be mislabeled.',ru:'Сфотографируйте блюдо или выберите фото. Модель знает 101 категорию еды, поэтому может ошибочно распознать нееду или незнакомое блюдо.'};
     function applyLanguage() {
@@ -256,7 +259,7 @@
 
     const fileInput = $('#fileInput'), imagePreview = $('#imagePreview'), video = $('#cameraVideo'), placeholder = $('#placeholder');
     const cameraButton = $('#cameraButton'), captureButton = $('#captureButton'), stopCameraButton = $('#stopCameraButton');
-    let selectedFile = null, stream = null, nutritionFoods = [], predictedFood = '', topModelFood = '', modelPredictions = [], requestNumber = 0, nutritionRequestNumber = 0, currentPreviewUrl = null, currentMealId = null, manualEntry = false;
+    let selectedFile = null, stream = null, nutritionFoods = [], nutritionMatchConfirmed = false, predictedFood = '', topModelFood = '', modelPredictions = [], requestNumber = 0, nutritionRequestNumber = 0, currentPreviewUrl = null, currentMealId = null, manualEntry = false;
     const sentFeedbackLabels = new Set(), pendingFeedbackLabels = new Set();
     const mealStorageKey = 'food-lens-meals-v1';
     const favoriteStorageKey = 'food-lens-favorites-v1', correctionStorageKey = 'food-lens-corrections-v1', goalStorageKey = 'food-lens-daily-goal-v1';
@@ -413,7 +416,7 @@
       nutritionRequestNumber++;
       stopCamera();
       if (currentPreviewUrl) URL.revokeObjectURL(currentPreviewUrl);
-      currentPreviewUrl = null; selectedFile = null; predictedFood = ''; topModelFood = ''; modelPredictions = []; nutritionFoods = []; currentMealId = null; manualEntry = false; sentFeedbackLabels.clear(); pendingFeedbackLabels.clear();
+      currentPreviewUrl = null; selectedFile = null; predictedFood = ''; topModelFood = ''; modelPredictions = []; nutritionFoods = []; nutritionMatchConfirmed = false; currentMealId = null; manualEntry = false; sentFeedbackLabels.clear(); pendingFeedbackLabels.clear();
       imagePreview.removeAttribute('src'); imagePreview.style.display = 'none';
       placeholder.style.display = 'block'; fileInput.value = '';
       $('#clearPhotoButton').hidden = true;
@@ -424,6 +427,7 @@
       $('#confidenceWarning').style.display = 'none'; $('#analysisStatus').textContent = '';
       $('#nutritionBox').style.display = 'none'; $('#macroGrid').hidden = true;
       $('#nutritionSelectWrap').hidden = true; $('#nutritionSource').textContent = '';
+      $('#confirmMatchButton').hidden = true; $('#matchConfirmStatus').textContent = '';
       $('#nutritionError').style.display = 'none'; $('#correctionBox').hidden = true;
       $('#correctionForm').reset(); $('#correctionForm').querySelectorAll('input,button').forEach(control => { control.disabled = false; });
       correctionSubmitting = false;
@@ -442,7 +446,7 @@
       currentPreviewUrl = newPreviewUrl;
       currentMealId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
       $('#clearPhotoButton').hidden = false;
-      selectedFile = file; predictedFood = ''; topModelFood = ''; modelPredictions = []; nutritionFoods = []; manualEntry = false; sentFeedbackLabels.clear(); pendingFeedbackLabels.clear();
+      selectedFile = file; predictedFood = ''; topModelFood = ''; modelPredictions = []; nutritionFoods = []; nutritionMatchConfirmed = false; manualEntry = false; sentFeedbackLabels.clear(); pendingFeedbackLabels.clear();
       correctionSubmitting = false;
       $('#correctionForm').querySelectorAll('input,button').forEach(control => { control.disabled = false; });
       placeholder.style.display = 'none'; video.style.display = 'none';
@@ -455,6 +459,7 @@
       $('#analysisStatus').textContent = tr('analyzing');
       $('#nutritionBox').style.display = 'none'; $('#macroGrid').hidden = true;
       $('#nutritionSelectWrap').hidden = true; $('#nutritionSource').textContent = '';
+      $('#confirmMatchButton').hidden = true; $('#matchConfirmStatus').textContent = '';
       $('#correctionBox').hidden = true; $('#correctionStatus').style.display = 'none';
       $('#favoriteStatus').hidden = true;
       $('#mealSaveStatus').textContent = '';
@@ -463,9 +468,9 @@
     }
     async function loadNutrition(foodName) {
       const nutritionRequest = ++nutritionRequestNumber;
-      nutritionFoods = []; $('#nutritionFood').innerHTML = '';
+      nutritionFoods = []; nutritionMatchConfirmed = false; $('#nutritionFood').innerHTML = '';
       $('#nutritionSelectWrap').hidden = true;
-      $('#saveMealButton').hidden = true; $('#favoriteButton').hidden = true;
+      $('#saveMealButton').hidden = true; $('#favoriteButton').hidden = true; $('#confirmMatchButton').hidden = true; $('#matchConfirmStatus').textContent = '';
       $('#analysisStatus').textContent = tr('lookingNutrition');
       $('#nutritionError').style.display = 'none'; $('#macroGrid').hidden = true;
       try {
@@ -486,6 +491,9 @@
       }
     }
     function calculateNutrition() {
+      $('#confirmMatchButton').hidden = !nutritionFoods.length || nutritionMatchConfirmed;
+      $('#saveMealButton').hidden = !nutritionMatchConfirmed;
+      $('#favoriteButton').hidden = !nutritionMatchConfirmed;
       const grams = Number($('#servingGrams').value);
       if (!nutritionFoods.length || !Number.isFinite(grams) || grams <= 0 || grams > 5000) {
         if (nutritionFoods.length) { $('#nutritionError').textContent = tr('weightError'); $('#nutritionError').style.display = 'block'; }
@@ -496,12 +504,13 @@
       const macros = [[tr('calories'),`${(n.calories_kcal*factor).toFixed(0)} kcal`],[tr('protein'),`${(n.protein_g*factor).toFixed(1)} g`],[tr('carbs'),`${(n.carbohydrates_g*factor).toFixed(1)} g`],[tr('fat'),`${(n.fat_g*factor).toFixed(1)} g`]];
       $('#macroGrid').innerHTML = macros.map(([label,value]) => `<div class="macro"><strong>${value}</strong><span>${label}</span></div>`).join('');
       $('#macroGrid').hidden = false; $('#nutritionSource').textContent = tr('source')(grams,food.description);
-      $('#favoriteButton').hidden = false;
-      $('#saveMealButton').hidden = false;
+      $('#confirmMatchButton').hidden = nutritionMatchConfirmed;
+      $('#favoriteButton').hidden = !nutritionMatchConfirmed;
+      $('#saveMealButton').hidden = !nutritionMatchConfirmed;
       $('#mealSaveStatus').textContent = '';
     }
     function saveCurrentMeal() {
-      if (!nutritionFoods.length || !currentMealId) return;
+      if (!nutritionMatchConfirmed || !nutritionFoods.length || !currentMealId) return;
       const grams = Number($('#servingGrams').value), food = nutritionFoods[Number($('#nutritionFood').value) || 0];
       if (!Number.isFinite(grams) || grams <= 0 || grams > 5000) { $('#nutritionError').textContent = tr('weightError'); $('#nutritionError').style.display = 'block'; return; }
       const n = food.per_100g, factor = grams / 100;
@@ -582,7 +591,7 @@
     });
     $('#saveMealButton').addEventListener('click',saveCurrentMeal);
     function saveCurrentFavorite() {
-      if(!nutritionFoods.length) return;
+      if(!nutritionMatchConfirmed||!nutritionFoods.length) return;
       const grams=Number($('#servingGrams').value), food=nutritionFoods[Number($('#nutritionFood').value)||0];
       if(!Number.isFinite(grams)||grams<=0||grams>5000) { $('#nutritionError').textContent=tr('weightError'); $('#nutritionError').style.display='block'; return; }
       const name=$('#winnerName').textContent||predictedFood;
@@ -597,7 +606,7 @@
       const favorite=readLocalList(favoriteStorageKey).find(item=>String(item.id)===String(id)); if(!favorite) return;
       clearPhoto();
       currentMealId=`${Date.now()}-${Math.random().toString(36).slice(2)}`; predictedFood=favorite.food;
-      nutritionFoods=[{description:favorite.match,per_100g:favorite.per_100g}];
+      nutritionFoods=[{description:favorite.match,per_100g:favorite.per_100g}]; nutritionMatchConfirmed=true;
       $('#emptyResults').style.display='none'; $('#results').style.display='block'; $('#winnerPanel').hidden=false;
       $('#winnerLabel').dataset.mode='favorite'; $('#winnerLabel').textContent=tr('savedFood'); $('#winnerName').textContent=favorite.food;
       $('#nutritionBox').style.display='block'; $('#correctionBox').hidden=true; $('#nutritionSelectWrap').hidden=true;
@@ -659,7 +668,9 @@
       canvas.toBlob(blob => { if (!blob) return; stopCamera(); selectPhoto(new File([blob],'camera-photo.jpg',{type:'image/jpeg'}),URL.createObjectURL(blob)); },'image/jpeg',.92);
     });
     stopCameraButton.addEventListener('click',stopCamera);
-    $('#nutritionFood').addEventListener('change',calculateNutrition); $('#servingGrams').addEventListener('input',calculateNutrition);
+    $('#nutritionFood').addEventListener('change',()=>{nutritionMatchConfirmed=false;$('#matchConfirmStatus').textContent='';calculateNutrition();});
+    $('#confirmMatchButton').addEventListener('click',()=>{if(!nutritionFoods.length)return;nutritionMatchConfirmed=true;$('#matchConfirmStatus').textContent=tr('matchConfirmed');calculateNutrition();});
+    $('#servingGrams').addEventListener('input',calculateNutrition);
     let correctionSubmitting = false;
     $('#correctionForm').addEventListener('submit',async event => {
       event.preventDefault(); const form = event.currentTarget; const corrected = $('#correctedFood').value.trim(); if (!corrected || !selectedFile || !predictedFood || correctionSubmitting) return;
