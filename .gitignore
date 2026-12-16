@@ -6,3 +6,5 @@ Food101_model.pt
 feedback/
 .env
 models/
+training_data/
+*.metrics.json
