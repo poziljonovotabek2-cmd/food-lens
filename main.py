@@ -100,8 +100,19 @@ def load_model() -> None:
                     created_at TIMESTAMPTZ NOT NULL,
                     predicted_food TEXT NOT NULL,
                     corrected_food TEXT NOT NULL,
-                    image_jpeg BYTEA NOT NULL
+                    image_jpeg BYTEA NOT NULL,
+                    review_status TEXT NOT NULL DEFAULT 'pending'
                 )
+            """)
+            # Migrate existing installations without changing old labels into
+            # trusted training examples. Every existing row starts pending.
+            connection.execute("""
+                ALTER TABLE food_feedback
+                ADD COLUMN IF NOT EXISTS review_status TEXT NOT NULL DEFAULT 'pending'
+            """)
+            connection.execute("""
+                CREATE INDEX IF NOT EXISTS food_feedback_review_status_idx
+                ON food_feedback (review_status, created_at)
             """)
 
 
@@ -229,6 +240,7 @@ async def save_correction(
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "predicted_food": predicted_food,
         "corrected_food": corrected_food,
+        "review_status": "pending",
     }
     if DATABASE_URL:
         try:
@@ -246,7 +258,12 @@ async def save_correction(
         record["image"] = f"images/{feedback_id}.jpg"
         with (BASE_DIR / "feedback" / "labels.jsonl").open("a", encoding="utf-8") as output:
             output.write(json.dumps(record, ensure_ascii=False) + "\n")
-    return {"status": "saved", "message": "Correction saved for future model fine-tuning"}
+    return {
+        "status": "saved",
+        "id": feedback_id,
+        "review_status": "pending",
+        "message": "Correction saved for human review; it does not train the model automatically",
+    }
 
 
 def _store_feedback_in_database(
