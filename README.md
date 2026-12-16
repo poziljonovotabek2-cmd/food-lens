@@ -51,13 +51,15 @@ uvicorn main:app --reload
 
 Open <http://127.0.0.1:8000> for the food photo app. Choose or take a photo; the app automatically shows the top food guess and an estimated nutrition panel. The portion defaults to 250 g and can be changed. A low-confidence result (below 20%) shows a warning, but the classifier can still confidently mislabel non-food images because it only knows the 101 Food-101 categories. Camera access is available on localhost when the browser grants permission. The app supports English and Russian. Open <http://127.0.0.1:8000/docs> to use the API directly. Keep the `.pt` checkpoint local; it is excluded from Git by `.gitignore`.
 
+Meal history, favorites, and the correction-list summary use this browser's local storage and do not sync between browsers or devices. Serving presets are rough portion guides; the estimate still depends on the actual weight, food match, and recipe. A correction submission is stored by the API as pending human review and does not train the model automatically.
+
 For nutrition estimates, choose **Find USDA food matches**, select the record that best matches the dish and its preparation, then enter the food's weight in grams. The app scales USDA values per 100 g to that portion. It cannot determine portion weight from the photo, and recipes can differ substantially. FoodData Central is the nutrient-data source; the published data are public domain under CC0. The app uses USDA's `DEMO_KEY` by default for initial exploration, with low rate limits. For regular use, request a free data.gov key from the [USDA API guide](https://fdc.nal.usda.gov/api-guide/) and set it before starting Uvicorn:
 
 ```bash
 export FDC_API_KEY="your-data-gov-key"
 ```
 
-The key stays on the server and is not sent to the browser. The Food-101 model itself remains a food classifier; nutrition is looked up rather than predicted from the image. The user can submit a corrected label; the original photo and label are saved under `feedback/` (ignored by Git) for future reviewed fine-tuning. Corrections do **not** update model weights immediately. Fine-tune on a batch of reviewed examples, then validate the new checkpoint before replacing the current one.
+The key stays on the server and is not sent to the browser. The Food-101 model itself remains a food classifier; nutrition is looked up rather than predicted from the image. The user can submit a corrected label; the photo and correction are stored as pending review in Supabase (or under `feedback/` locally). Corrections do **not** update model weights automatically. See [`training/README.md`](training/README.md) for review, approved export, and Colab batch fine-tuning with validation and a candidate checkpoint.
 
 To store either file elsewhere, set `FOOD101_MODEL_PATH` or `FOOD101_CLASSES_PATH` before starting Uvicorn.
 
