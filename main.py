@@ -15,6 +15,7 @@ from typing import Any
 import torch
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from PIL import Image, UnidentifiedImageError
 from torchvision import models, transforms
 
@@ -33,6 +34,7 @@ HF_MODEL_REPO_ID = os.getenv("HF_MODEL_REPO_ID", "").strip()
 HF_TOKEN = os.getenv("HF_TOKEN", "").strip() or None
 
 app = FastAPI(title="Food-101 Classifier API", version="1.0.0")
+app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 model: torch.nn.Module | None = None
 classes: list[str] = []
 
@@ -119,6 +121,11 @@ def load_model() -> None:
 @app.get("/", include_in_schema=False)
 def app_home() -> FileResponse:
     return FileResponse(BASE_DIR / "static" / "index.html")
+
+
+@app.get("/service-worker.js", include_in_schema=False)
+def service_worker() -> FileResponse:
+    return FileResponse(BASE_DIR / "static" / "sw.js", media_type="application/javascript")
 
 
 @app.get("/health")
@@ -209,6 +216,60 @@ async def nutrition_search(query: str) -> dict[str, Any]:
     except (json.JSONDecodeError, KeyError, TypeError):
         raise HTTPException(status_code=502, detail="USDA returned an unreadable nutrition response") from None
     return {"query": query, "source": "USDA FoodData Central", "foods": foods}
+
+
+def _open_food_facts_product(barcode: str) -> dict[str, Any]:
+    fields = urllib.parse.urlencode({"fields": "code,product_name,brands,nutriments"})
+    url = f"https://world.openfoodfacts.org/api/v2/product/{barcode}.json?{fields}"
+    request = urllib.request.Request(
+        url,
+        headers={"User-Agent": "FoodLens/1.0 (food nutrition lookup)"},
+    )
+    with urllib.request.urlopen(request, timeout=12) as response:
+        data = json.loads(response.read().decode("utf-8"))
+    if data.get("status") != 1:
+        raise LookupError("Product barcode was not found")
+    product = data.get("product") or {}
+    nutrients = product.get("nutriments") or {}
+    calories = nutrients.get("energy-kcal_100g")
+    if calories is None:
+        energy_kj = nutrients.get("energy_100g")
+        calories = float(energy_kj) / 4.184 if energy_kj is not None else None
+    values = {
+        "calories_kcal": calories,
+        "protein_g": nutrients.get("proteins_100g"),
+        "carbohydrates_g": nutrients.get("carbohydrates_100g"),
+        "fat_g": nutrients.get("fat_100g"),
+    }
+    if any(value is None for value in values.values()):
+        raise ValueError("Product has incomplete nutrition data")
+    try:
+        per_100g = {key: round(float(value), 2) for key, value in values.items()}
+    except (TypeError, ValueError):
+        raise ValueError("Product has invalid nutrition data") from None
+    name = str(product.get("product_name") or "Packaged food").strip()
+    brand = str(product.get("brands") or "").strip()
+    description = f"{brand} {name}".strip()
+    return {"description": description, "per_100g": per_100g}
+
+
+@app.get("/nutrition/barcode/{barcode}")
+async def nutrition_by_barcode(barcode: str) -> dict[str, Any]:
+    if not barcode.isdigit() or not 8 <= len(barcode) <= 14:
+        raise HTTPException(status_code=422, detail="Enter a barcode with 8 to 14 digits")
+    try:
+        food = await asyncio.to_thread(_open_food_facts_product, barcode)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="Barcode not found. Try searching for the food name instead.") from None
+    except ValueError:
+        raise HTTPException(status_code=422, detail="This product has incomplete nutrition data. Search for its name instead.") from None
+    except urllib.error.HTTPError:
+        raise HTTPException(status_code=502, detail="Open Food Facts returned an error") from None
+    except (urllib.error.URLError, TimeoutError):
+        raise HTTPException(status_code=502, detail="Could not reach Open Food Facts") from None
+    except (json.JSONDecodeError, TypeError):
+        raise HTTPException(status_code=502, detail="Open Food Facts returned unreadable product data") from None
+    return {"barcode": barcode, "source": "Open Food Facts", "food": food}
 
 
 @app.post("/feedback")
