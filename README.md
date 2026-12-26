@@ -55,6 +55,21 @@ Meal history, favorites, and the correction-list summary use this browser's loca
 
 History is grouped by date and includes a seven-day calorie chart. Use **Log again** on a recent meal or **Use** on a favorite to add it again without a photo. To log a meal with several foods, look up each food manually, confirm its USDA match, and choose **Add item to this meal**. After staging all its foods, save them together as one meal. You can optionally enter a daily calorie goal; progress is stored only in this browser. Use **Download JSON backup** to export meals, favorites, corrections, and the goal, or **Download meals CSV** for spreadsheet use. Import a JSON backup to merge its entries into this browser. Clearing browser site data removes local history and settings, so keep the JSON backup somewhere safe.
 
+## Free online version
+
+<https://poziljonovotabek2-cmd.github.io/food-lens/> runs on GitHub Pages without a server. The model, food search, and page all run in the visitor's browser, and photos are never uploaded. Corrections stay in that browser and are not collected for training. The model file is public there, because the browser has to download it.
+
+The page itself is the same `static/index.html`; `pages/` holds the code that replaces the server. To publish a new version, build into a new folder and push its contents to the `gh-pages` branch:
+
+```bash
+pip install onnx onnxscript
+python pages/export_model.py food101.onnx
+npm pack onnxruntime-web@1.31.1 && tar xzf onnxruntime-web-1.31.1.tgz
+python pages/build.py food101.onnx package/dist site
+```
+
+Pushing to `main` alone does not update the online version.
+
 ## Food search
 
 `food_search.py` searches `usda_foods.json.gz`, a bundled copy of about 13,000 USDA foods (FNDDS and SR Legacy, public domain). It ranks everyday forms first, tolerates typos, and translates common Russian food names. The live USDA API is used only when the bundled data has no match. When USDA has no entry for a dish, the app says it is showing similar foods.
@@ -65,7 +80,7 @@ To add a Russian word or another name for a food, edit `RUSSIAN` or `ALIASES` in
 
 ```bash
 source /mnt/ssd/food101-api-venv/bin/activate
-python -m unittest tests.test_main tests.test_food_search
+python -m unittest tests.test_main tests.test_food_search tests.test_browser_search
 ```
 
 The tests do not need a database or internet access. The prediction test is skipped when the model checkpoint is missing.
