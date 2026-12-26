@@ -5,21 +5,38 @@
   const asset = path => new URL(`static/${path}`, document.baseURI).href;
   const reply = (data, status = 200) => new Response(JSON.stringify(data), {status, headers: {'Content-Type': 'application/json'}});
   const once = load => { let promise; return () => promise ||= load().catch(error => { promise = null; throw error; }); };
-  const getOk = async path => { const response = await fetch(asset(path)); if (!response.ok) throw new Error(`Could not load ${path}`); return response; };
+  // Phones often drop a connection while switching networks, so try again.
+  async function retry(task) {
+    for (const delay of [500, 1500, 3000, 5000]) {
+      try { return await task(); } catch { await new Promise(resolve => setTimeout(resolve, delay)); }
+    }
+    try { return await task(); } catch (error) {
+      console.error('Food Lens download failed:', error);
+      throw new Error(window.foodLensText[document.documentElement.lang === 'ru' ? 'ru' : 'en'].downloadFailed);
+    }
+  }
+  const download = (path, read) => retry(async () => {
+    const response = await fetch(asset(path));
+    if (!response.ok) throw new Error(`${path}: ${response.status}`);
+    return response[read]();
+  });
 
-  const searchData = once(async () => (await getOk('search_data.json')).json());
+  const searchData = once(() => download('search_data.json', 'json'));
   const foodSearch = once(async () => new FoodSearch(await searchData()));
   const classifier = once(async () => {
-    if (!window.ort) await new Promise((resolve, reject) => {
+    if (!window.ort) await retry(() => new Promise((resolve, reject) => {
       const script = document.createElement('script');
       script.src = asset('ort/ort.wasm.min.js'); script.onload = resolve;
       script.onerror = () => { script.remove(); reject(new Error('Could not load the recognition engine')); };
       document.head.appendChild(script);
-    });
+    }));
     ort.env.wasm.numThreads = 1;
     ort.env.wasm.wasmPaths = asset('ort/');
-    const model = new Uint8Array(await (await getOk('food101.onnx')).arrayBuffer());
-    return ort.InferenceSession.create(model, {executionProviders: ['wasm']});
+    const [engine, model] = await Promise.all([
+      download('ort/ort-wasm-simd-threaded.wasm', 'arrayBuffer'), download('food101.onnx', 'arrayBuffer'),
+    ]);
+    ort.env.wasm.wasmBinary = engine;
+    return ort.InferenceSession.create(new Uint8Array(model), {executionProviders: ['wasm']});
   });
 
   // Weights for Pillow's antialiased bilinear resize, limited to the crop.
@@ -132,6 +149,7 @@
   // Text that differs because nothing is sent to a server.
   window.foodLensText = {
     en: {
+      downloadFailed: 'Could not download the recognition files. Check your internet connection and choose the photo again.',
       analyzing: 'Recognizing the food… The first photo also downloads the model (about 30 MB), so it takes longer.',
       photoCompressing: 'Preparing photo…', wrongIntro: 'Type the correct name to look up its nutrition. The correction is saved only in this browser.',
       saved: 'Correction saved in this browser.', sentForReview: 'Saved here', correctionsTitle: 'Your corrections',
@@ -141,6 +159,7 @@
       pwaNote: 'Photos are recognized on your device and never uploaded. After the first photo, recognition and food search also work offline; barcodes need internet.',
     },
     ru: {
+      downloadFailed: 'Не удалось загрузить файлы для распознавания. Проверьте интернет и выберите фото ещё раз.',
       analyzing: 'Распознаём блюдо… При первом фото загружается модель (около 30 МБ), поэтому это займёт больше времени.',
       photoCompressing: 'Подготавливаем фото…', wrongIntro: 'Введите правильное название, чтобы найти данные о питании. Исправление хранится только в этом браузере.',
       saved: 'Исправление сохранено в этом браузере.', sentForReview: 'Сохранено здесь', correctionsTitle: 'Ваши исправления',

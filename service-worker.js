@@ -1,5 +1,5 @@
 // build.py fills in the versions from file contents.
-const SHELL = 'food-lens-pages-shell-80166ff0cffb';
+const SHELL = 'food-lens-pages-shell-91dda0b2d752';
 const MODEL = 'food-lens-pages-model-00d0aa3fa9e6';
 const SHELL_FILES = ["./", "static/browser_api.js", "static/food_search.js", "static/icon-180.png", "static/icon-192.png", "static/icon-512.png", "static/icon.svg", "static/manifest.webmanifest", "static/phone-photo-test-log.csv", "static/search_data.json"];
 
