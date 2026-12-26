@@ -14,7 +14,7 @@ RUN python -m pip install --upgrade pip \
 COPY requirements-web.txt /tmp/requirements-web.txt
 RUN python -m pip install -r /tmp/requirements-web.txt
 
-COPY main.py food101_classes.json ./
+COPY main.py food_search.py food101_classes.json usda_foods.json.gz ./
 COPY static ./static
 
 RUN useradd --create-home --uid 1000 appuser \
