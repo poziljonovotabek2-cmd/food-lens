@@ -55,6 +55,21 @@ Meal history, favorites, and the correction-list summary use this browser's loca
 
 History is grouped by date and includes a seven-day calorie chart. Use **Log again** on a recent meal or **Use** on a favorite to add it again without a photo. To log a meal with several foods, look up each food manually, confirm its USDA match, and choose **Add item to this meal**. After staging all its foods, save them together as one meal. You can optionally enter a daily calorie goal; progress is stored only in this browser. Use **Download JSON backup** to export meals, favorites, corrections, and the goal, or **Download meals CSV** for spreadsheet use. Import a JSON backup to merge its entries into this browser. Clearing browser site data removes local history and settings, so keep the JSON backup somewhere safe.
 
+## Food search
+
+`food_search.py` searches `usda_foods.json.gz`, a bundled copy of about 13,000 USDA foods (FNDDS and SR Legacy, public domain). It ranks everyday forms first, tolerates typos, and translates common Russian food names. The live USDA API is used only when the bundled data has no match. When USDA has no entry for a dish, the app says it is showing similar foods.
+
+To add a Russian word or another name for a food, edit `RUSSIAN` or `ALIASES` in `food_search.py`. To refresh the data, see `training/build_food_index.py`.
+
+## Run the tests
+
+```bash
+source /mnt/ssd/food101-api-venv/bin/activate
+python -m unittest tests.test_main tests.test_food_search
+```
+
+The tests do not need a database or internet access. The prediction test is skipped when the model checkpoint is missing.
+
 ## Install Food Lens on a phone
 
 The app is a Progressive Web App. Serve it from HTTPS (or localhost during development), open it in a supported browser, and choose **Install app** or **Add to Home Screen**. The service worker keeps the app shell available offline; saved meals remain in that browser's local storage and can be viewed without a connection. Food recognition and USDA nutrition search still need internet access. iPhone/iPad users can use Safari's Share menu and choose **Add to Home Screen**.

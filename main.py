@@ -4,10 +4,14 @@ import io
 import json
 import os
 import asyncio
+import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -16,8 +20,10 @@ import torch
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 from torchvision import models, transforms
+
+from food_search import food_index, translate
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -27,16 +33,31 @@ CLASSES_PATH = Path(os.getenv("FOOD101_CLASSES_PATH",
                     BASE_DIR / "food101_classes.json"))
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
+MAX_IMAGE_PIXELS = 64_000_000
+NUTRITION_CACHE_SECONDS = 24 * 60 * 60
+NUTRITION_CACHE_SIZE = 512
 FDC_API_KEY = os.getenv("FDC_API_KEY", "DEMO_KEY")
 FDC_BASE_URL = "https://api.nal.usda.gov/fdc/v1"
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 HF_MODEL_REPO_ID = os.getenv("HF_MODEL_REPO_ID", "").strip()
 HF_TOKEN = os.getenv("HF_TOKEN", "").strip() or None
 
-app = FastAPI(title="Food-101 Classifier API", version="1.0.0")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    await asyncio.to_thread(load_model)
+    await asyncio.to_thread(food_index)
+    yield
+
+
+app = FastAPI(title="Food-101 Classifier API", version="1.1.0", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 model: torch.nn.Module | None = None
 classes: list[str] = []
+inference_lock = threading.Lock()
+feedback_file_lock = threading.Lock()
+nutrition_cache: dict[str, tuple[float, list[dict[str, Any]]]] = {}
+nutrition_cache_lock = threading.Lock()
 
 preprocess = transforms.Compose(
     [
@@ -48,7 +69,6 @@ preprocess = transforms.Compose(
 )
 
 
-@app.on_event("startup")
 def load_model() -> None:
     global model, classes
     model_path = MODEL_PATH
@@ -140,6 +160,22 @@ def get_classes() -> dict[str, Any]:
     return {"count": len(classes), "classes": classes}
 
 
+def _decode_image(content: bytes) -> Image.Image:
+    """Decode an upload as upright RGB, rejecting unreadable or huge images."""
+    try:
+        image = Image.open(io.BytesIO(content))
+        if image.width * image.height > MAX_IMAGE_PIXELS:
+            raise Image.DecompressionBombError
+        # Phones often store sideways pixels plus an EXIF rotation tag.
+        return ImageOps.exif_transpose(image).convert("RGB")
+    except Image.DecompressionBombError:
+        raise HTTPException(
+            status_code=413, detail="Image dimensions are too large") from None
+    except (UnidentifiedImageError, OSError, SyntaxError, ValueError):
+        raise HTTPException(
+            status_code=400, detail="Could not read this image file") from None
+
+
 def _nutrient_values(food: dict[str, Any]) -> dict[str, float | None]:
     """Read USDA nutrient amounts, normally reported per 100 g of food."""
     values: dict[int, tuple[float, str]] = {}
@@ -200,13 +236,38 @@ def _usda_search(query: str) -> list[dict[str, Any]]:
     return results
 
 
+def _cached_usda_search(query: str) -> list[dict[str, Any]]:
+    """Reuse recent results so repeat foods do not spend the USDA rate limit."""
+    key = " ".join(query.lower().split())
+    now = time.monotonic()
+    with nutrition_cache_lock:
+        cached = nutrition_cache.get(key)
+        if cached and now - cached[0] < NUTRITION_CACHE_SECONDS:
+            return cached[1]
+    foods = _usda_search(query)
+    if foods:
+        with nutrition_cache_lock:
+            nutrition_cache.pop(key, None)
+            while len(nutrition_cache) >= NUTRITION_CACHE_SIZE:
+                nutrition_cache.pop(next(iter(nutrition_cache)))
+            nutrition_cache[key] = (now, foods)
+    return foods
+
+
 @app.get("/nutrition/search")
 async def nutrition_search(query: str) -> dict[str, Any]:
     query = query.strip()
     if not query or len(query) > 80:
         raise HTTPException(status_code=422, detail="Enter a food name up to 80 characters")
+    foods, exact = await asyncio.to_thread(food_index().search, query)
+    if foods:
+        return {"query": query, "source": "USDA FoodData Central", "exact": exact, "foods": foods}
+    english = translate(query)
+    if not english:  # An unknown Russian word: USDA only has English names.
+        return {"query": query, "source": "USDA FoodData Central", "exact": True, "foods": []}
+    # Nothing in the bundled data: ask the live USDA service before giving up.
     try:
-        foods = await asyncio.to_thread(_usda_search, query)
+        foods = await asyncio.to_thread(_cached_usda_search, english)
     except urllib.error.HTTPError as error:
         if error.code == 429:
             raise HTTPException(status_code=503, detail="USDA request limit reached. Try again later.") from None
@@ -215,7 +276,7 @@ async def nutrition_search(query: str) -> dict[str, Any]:
         raise HTTPException(status_code=502, detail="Could not reach USDA FoodData Central") from None
     except (json.JSONDecodeError, KeyError, TypeError):
         raise HTTPException(status_code=502, detail="USDA returned an unreadable nutrition response") from None
-    return {"query": query, "source": "USDA FoodData Central", "foods": foods}
+    return {"query": query, "source": "USDA FoodData Central", "exact": True, "foods": foods}
 
 
 def _open_food_facts_product(barcode: str) -> dict[str, Any]:
@@ -255,7 +316,7 @@ def _open_food_facts_product(barcode: str) -> dict[str, Any]:
 
 @app.get("/nutrition/barcode/{barcode}")
 async def nutrition_by_barcode(barcode: str) -> dict[str, Any]:
-    if not barcode.isdigit() or not 8 <= len(barcode) <= 14:
+    if not (barcode.isascii() and barcode.isdigit()) or not 8 <= len(barcode) <= 14:
         raise HTTPException(status_code=422, detail="Enter a barcode with 8 to 14 digits")
     try:
         food = await asyncio.to_thread(_open_food_facts_product, barcode)
@@ -263,7 +324,9 @@ async def nutrition_by_barcode(barcode: str) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail="Barcode not found. Try searching for the food name instead.") from None
     except ValueError:
         raise HTTPException(status_code=422, detail="This product has incomplete nutrition data. Search for its name instead.") from None
-    except urllib.error.HTTPError:
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            raise HTTPException(status_code=404, detail="Barcode not found. Try searching for the food name instead.") from None
         raise HTTPException(status_code=502, detail="Open Food Facts returned an error") from None
     except (urllib.error.URLError, TimeoutError):
         raise HTTPException(status_code=502, detail="Could not reach Open Food Facts") from None
@@ -286,10 +349,7 @@ async def save_correction(
     content = await file.read(MAX_IMAGE_BYTES + 1)
     if len(content) > MAX_IMAGE_BYTES:
         raise HTTPException(status_code=413, detail="Image must be 10 MB or smaller")
-    try:
-        image = Image.open(io.BytesIO(content)).convert("RGB")
-    except (UnidentifiedImageError, OSError):
-        raise HTTPException(status_code=400, detail="Could not read this image file") from None
+    image = await asyncio.to_thread(_decode_image, content)
 
     feedback_uuid = uuid.uuid4()
     feedback_id = feedback_uuid.hex
@@ -313,18 +373,24 @@ async def save_correction(
                 detail="Could not save the correction to the feedback database",
             ) from None
     else:
-        image_dir = BASE_DIR / "feedback" / "images"
-        image_dir.mkdir(parents=True, exist_ok=True)
-        image.save(image_dir / f"{feedback_id}.jpg", format="JPEG", quality=90)
-        record["image"] = f"images/{feedback_id}.jpg"
-        with (BASE_DIR / "feedback" / "labels.jsonl").open("a", encoding="utf-8") as output:
-            output.write(json.dumps(record, ensure_ascii=False) + "\n")
+        await asyncio.to_thread(_store_feedback_locally, record, image_bytes)
     return {
         "status": "saved",
         "id": feedback_id,
         "review_status": "pending",
         "message": "Correction saved for human review; it does not train the model automatically",
     }
+
+
+def _store_feedback_locally(record: dict[str, str], image_bytes: bytes) -> None:
+    feedback_dir = BASE_DIR / "feedback"
+    image_name = f"images/{record['id']}.jpg"
+    (feedback_dir / "images").mkdir(parents=True, exist_ok=True)
+    (feedback_dir / image_name).write_bytes(image_bytes)
+    line = json.dumps({**record, "image": image_name}, ensure_ascii=False) + "\n"
+    with feedback_file_lock:
+        with (feedback_dir / "labels.jsonl").open("a", encoding="utf-8") as output:
+            output.write(line)
 
 
 def _store_feedback_in_database(
@@ -344,6 +410,17 @@ def _store_feedback_in_database(
         )
 
 
+def _classify(content: bytes, top_k: int) -> list[dict[str, Any]]:
+    tensor = preprocess(_decode_image(content)).unsqueeze(0).to(DEVICE)
+    with inference_lock, torch.inference_mode():
+        probabilities = torch.softmax(model(tensor)[0], dim=0)
+        scores, indices = probabilities.topk(min(top_k, len(classes)))
+    return [
+        {"food": classes[index], "confidence": round(float(score), 4)}
+        for score, index in zip(scores.cpu().tolist(), indices.cpu().tolist())
+    ]
+
+
 @app.post("/predict")
 async def predict(file: UploadFile = File(...), top_k: int = 5) -> dict[str, Any]:
     if model is None:
@@ -356,19 +433,5 @@ async def predict(file: UploadFile = File(...), top_k: int = 5) -> dict[str, Any
     if len(content) > MAX_IMAGE_BYTES:
         raise HTTPException(
             status_code=413, detail="Image must be 10 MB or smaller")
-    try:
-        image = Image.open(io.BytesIO(content)).convert("RGB")
-    except (UnidentifiedImageError, OSError):
-        raise HTTPException(
-            status_code=400, detail="Could not read this image file") from None
-
-    tensor = preprocess(image).unsqueeze(0).to(DEVICE)
-    with torch.inference_mode():
-        probabilities = torch.softmax(model(tensor)[0], dim=0)
-        scores, indices = probabilities.topk(min(top_k, len(classes)))
-
-    predictions = [
-        {"food": classes[index], "confidence": round(float(score), 4)}
-        for score, index in zip(scores.cpu().tolist(), indices.cpu().tolist())
-    ]
-    return {"predictions": predictions}
+    # Run off the event loop so other requests stay responsive.
+    return {"predictions": await asyncio.to_thread(_classify, content, top_k)}
